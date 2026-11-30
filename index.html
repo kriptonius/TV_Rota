@@ -105,8 +105,15 @@
   #ytFrame iframe{width:100%;height:100%;border:0}
   #yt #ytBack{align-self:flex-start}
   /* ===== Modo pantalla rota ===== */
-  html.rota{background:#000}
-  html.rota body{position:fixed;left:0;top:0;transform-origin:0 0}
+  html.host,html.host body{background:#000}
+  html.host body>*:not(#rotaFrame){display:none!important}
+  #rotaFrame{position:fixed;border:0;transform-origin:0 0;background:#0b1120}
+  html.framed header span,html.framed header .logo{display:none}
+  html.framed .grid{grid-auto-rows:19vh}
+  html.framed .card{font-size:3.8vh;gap:.5vh;line-height:1.15}html.framed .card .ic{font-size:6.5vh}html.framed .card .tag{font-size:2.5vh}
+  html.framed header h1{font-size:4.5vh}html.framed .bar .name{font-size:3.8vh}html.framed .bar .st{font-size:2.6vh}
+  html.framed header{margin-bottom:1vh}
+  html.framed .app{padding-top:1.5vh}
   .card.rotacard{background:linear-gradient(135deg,#0f766e,#115e59)}
   #cal{position:fixed;inset:0;z-index:50;display:none;flex-direction:column;align-items:center;justify-content:center;gap:3vh;padding:3vh;text-align:center;background:rgba(11,17,32,.94);border:1.5vh solid #facc15}
   #cal.open{display:flex}
@@ -147,6 +154,52 @@
 </div>
 <audio id="aud" autoplay></audio>
 <script>
+// ===== Modo pantalla rota: zona sana de 20 cm (ancho) x 25 cm (alto) =====
+// Medidas de la TV en cm. 70.8 x 39.8 corresponde a una TV de 32 pulgadas.
+const TV_ANCHO_CM=70.8, TV_ALTO_CM=39.8, ZONA_ANCHO_CM=20, ZONA_ALTO_CM=25;
+const ROTA_BASE=(()=>{const w=Math.round(ZONA_ANCHO_CM/TV_ANCHO_CM*100), h=Math.round(ZONA_ALTO_CM/TV_ALTO_CM*100); return {on:false,w:w,h:h,x:99-w,y:99-h};})();
+let rota=Object.assign({},ROTA_BASE);
+try{
+  const g=localStorage.getItem('rota2');
+  if(g)Object.assign(rota,JSON.parse(g));
+  else rota.on=!!JSON.parse(localStorage.getItem('rota')||'{}').on; // conserva solo si estaba activado
+}catch(e){}
+function rotaSave(){try{localStorage.setItem('rota2',JSON.stringify(rota));}catch(e){}}
+const FRAMED=window.name==='rotaframe';
+const rotaQ=new URLSearchParams(location.search).get('rota');
+if(!FRAMED&&rotaQ==='1'){rota.on=true;rotaSave();}
+if(!FRAMED&&rotaQ==='0'){rota=Object.assign({},ROTA_BASE);rotaSave();}
+if(FRAMED){rota.on=true;document.documentElement.classList.add('framed');}
+window.ROTA_HOST=!FRAMED&&rota.on;
+if(window.ROTA_HOST){
+  document.documentElement.classList.add('host');
+  const fr=document.createElement('iframe');
+  fr.id='rotaFrame'; fr.name='rotaframe'; fr.title='TV ROTA';
+  fr.allow='autoplay; encrypted-media; picture-in-picture';
+  let z=rota;
+  const layout=()=>{
+    const bw=innerWidth*z.w/100, bh=innerHeight*z.h/100;
+    const vw=400, vh=Math.round(vw*bh/bw), k=bw/vw;   // la app se acomoda en vertical, sin deformarse
+    Object.assign(fr.style,{width:vw+'px',height:vh+'px',left:innerWidth*z.x/100+'px',top:innerHeight*z.y/100+'px',transform:'scale('+k+')'});
+  };
+  addEventListener('resize',layout);
+  addEventListener('message',e=>{
+    if(e.source!==fr.contentWindow||!e.data)return;
+    if(e.data.rota){z=e.data.rota;layout();}
+    if(e.data.rotaOff)location.replace(location.pathname);
+  });
+  // si el control remoto queda fuera del marco, le pasa la tecla a la app
+  addEventListener('keydown',e=>{e.preventDefault();fr.focus();fr.contentWindow.postMessage({tecla:e.keyCode},'*');});
+  addEventListener('DOMContentLoaded',()=>{
+    fr.src=location.pathname; layout();
+    fr.onload=()=>fr.contentWindow.focus();
+    document.body.appendChild(fr);
+  });
+}
+</script>
+<script>
+(function(){
+if(window.ROTA_HOST)return;
 // ===== Config =====
 const PROXY = "https://radtv.netlify.app/radio-proxy";
 const RB = ["https://de1.api.radio-browser.info","https://de2.api.radio-browser.info","https://at1.api.radio-browser.info","https://nl1.api.radio-browser.info"];
@@ -311,7 +364,7 @@ function stopTV(silent){
 function start(s){ 
   if(s.isYT){openYT();return;}
   if(s.isRota){openCal();return;}
-  if(s.isLink) { window.location.href = s.url; return; } // 👈 REDIRECCIÓN A LA PLAYLIST
+  if(s.isLink) { window.top.location.href = s.url; return; } // 👈 REDIRECCIÓN A LA PLAYLIST
   if(s.tv)playTV(s); else play(s); 
 }
 function playTV(s){
@@ -340,7 +393,7 @@ function tryTV(){
       if(++cycles>=MAX_CYCLES){
         if(ch.fallbackPage){
           showBanner('Abriendo América TV GO…');
-          setTimeout(()=>{ if(seq!==tvSeq)return; let w=null; try{w=window.open(ch.fallbackPage,'_blank','noopener');}catch(e){} if(!w)window.location.href=ch.fallbackPage; },2500);
+          setTimeout(()=>{ if(seq!==tvSeq)return; let w=null; try{w=window.open(ch.fallbackPage,'_blank','noopener');}catch(e){} if(!w)window.top.location.href=ch.fallbackPage; },2500);
           return;
         }
         showBanner('Sin señal ahora mismo. ← Atrás para volver');return;
@@ -502,59 +555,46 @@ function ytKeys(e){
   e.preventDefault(); f[n].focus(); f[n].scrollIntoView({block:'nearest'});
 }
 
-// ===== Modo pantalla rota: mete toda la app en la parte sana =====
-// x, y = esquina superior izquierda de la zona sana; w, h = ancho y alto (en % de la pantalla). Medido de la foto.
-const ROTA_BASE={on:false,x:66,y:37,w:33,h:62,fill:false};
-let rota=Object.assign({},ROTA_BASE), calStep=0;
-try{Object.assign(rota,JSON.parse(localStorage.getItem('rota')||'{}'));}catch(e){}
-// Enlace directo: ?rota=1 activa, ?rota=0 desactiva
-const rotaQ=new URLSearchParams(location.search).get('rota');
-if(rotaQ==='1')rota.on=true;
-if(rotaQ==='0')rota=Object.assign({},ROTA_BASE);
+// ===== Ajuste de la pantalla rota con el control =====
+let calStep=0;
 const cal=document.getElementById('cal');
-function rotaSave(){try{localStorage.setItem('rota',JSON.stringify(rota));}catch(e){}}
-function rotaApply(){
-  document.documentElement.classList.toggle('rota',rota.on);
-  const b=document.body.style;
-  if(!rota.on){b.transform='';return;}
-  let sx=rota.w/100, sy=rota.h/100;
-  if(!rota.fill)sx=sy=Math.min(sx,sy);   // proporcional: pegado a la esquina inferior derecha de la zona sana
-  const W=innerWidth, H=innerHeight;
-  const tx=W*(rota.x+rota.w)/100-W*sx, ty=H*(rota.y+rota.h)/100-H*sy;
-  b.transform='translate('+tx+'px,'+ty+'px) scale('+sx+','+sy+')';
-}
+const rotaSend=()=>{if(FRAMED)parent.postMessage({rota:rota},'*');};
 function calText(){
-  document.getElementById('calTitle').textContent=['MOVER','TAMAÑO','FORMA'][calStep];
-  document.getElementById('calHelp').textContent=[
-    'Flechas: mueven la imagen',
-    '◀ ▶ ancho · ▲ ▼ alto',
-    'Flechas: '+(rota.fill?'LLENAR (estirada)':'PROPORCIONAL (sin estirar)')][calStep]+' · OK: cambiar · Atrás: guardar';
+  const cmW=Math.round(rota.w*TV_ANCHO_CM/100), cmH=Math.round(rota.h*TV_ALTO_CM/100);
+  document.getElementById('calTitle').textContent=['MOVER','TAMAÑO'][calStep];
+  document.getElementById('calHelp').textContent=(calStep?'◀ ▶ ancho · ▲ ▼ alto':'Flechas: mueven la imagen')+' · '+cmW+' x '+cmH+' cm (aprox.) · OK: cambiar · Atrás: guardar';
 }
-function openCal(){rota.on=true;calStep=0;rotaApply();calText();cal.classList.add('open');}
+function openCal(){
+  if(!FRAMED){rota.on=true;rotaSave();try{sessionStorage.setItem('rotacal','1');}catch(e){} location.reload();return;}
+  calStep=0;calText();cal.classList.add('open');
+}
 function closeCal(){cal.classList.remove('open');rotaSave();focusCard();}
 function calKey(k){
   if([27,8,10009].includes(k)){closeCal();return;}
-  if(k===13){calStep=(calStep+1)%3;calText();return;}
+  if(k===13){calStep=1-calStep;calText();return;}
   if(k<37||k>40)return;
   const lim=(v,a,b)=>Math.max(a,Math.min(b,v));
   const dx=k===37?-1:k===39?1:0, dy=k===38?-1:k===40?1:0;
   if(calStep===0){rota.x=lim(rota.x+dx,0,100-rota.w);rota.y=lim(rota.y+dy,0,100-rota.h);}
-  else if(calStep===1){
-    // ▲ agranda el alto y ▶ el ancho; crece hacia arriba y la izquierda si ya toca el borde
-    rota.w=lim(rota.w+dx,20,100);rota.h=lim(rota.h-dy,20,100);
+  else{
+    rota.w=lim(rota.w+dx,15,100);rota.h=lim(rota.h-dy,20,100);
     rota.x=lim(rota.x,0,100-rota.w);rota.y=lim(rota.y,0,100-rota.h);
-  } else rota.fill=!rota.fill;
-  rotaApply();calText();rotaSave();
+  }
+  rotaSend();calText();rotaSave();
 }
 cal.querySelectorAll('button[data-k]').forEach(b=>b.onclick=()=>{b.blur();calKey(+b.dataset.k);});
-document.getElementById('calOff').onclick=()=>{rota=Object.assign({},ROTA_BASE);rotaApply();closeCal();};
+document.getElementById('calOff').onclick=()=>{rota=Object.assign({},ROTA_BASE);rotaSave();if(FRAMED)parent.postMessage({rotaOff:1},'*');else closeCal();};
 window.addEventListener('keydown',e=>{
   if(cal.classList.contains('open')){e.preventDefault();e.stopPropagation();calKey(e.keyCode);return;}
-  // tecla 0 del control: abre el ajuste desde cualquier parte
   if(e.keyCode===48&&document.activeElement.tagName!=='INPUT'){e.preventDefault();e.stopPropagation();openCal();}
 },true);
-window.addEventListener('resize',rotaApply);
-rotaApply(); if(rota.on)rotaSave();
+window.addEventListener('message',e=>{
+  if(!FRAMED||e.source!==parent||!e.data||!e.data.tecla)return;
+  const ev=new KeyboardEvent('keydown',{bubbles:true,cancelable:true});
+  Object.defineProperty(ev,'keyCode',{get:()=>e.data.tecla});
+  document.dispatchEvent(ev);
+});
+if(FRAMED){rotaSend();try{if(sessionStorage.getItem('rotacal')){sessionStorage.removeItem('rotacal');openCal();}}catch(e){}}
 
 // ===== Control remoto =====
 let COLS=5;
@@ -591,6 +631,7 @@ try{ if(window.tizen&&tizen.tvinputdevice){['MediaPlayPause','MediaPlay','MediaP
 if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
   window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 }
+})();
 </script>
 </body>
 </html>
