@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Audio Player SALVATORE</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0b1120">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:100%;height:100%;overflow:hidden;background:#0b1120;color:#EDEFF3;font-family:'Segoe UI',Roboto,Arial,sans-serif}
+  .app{width:100%;height:100%;display:flex;flex-direction:column;padding:3vh 4vw 0}
+  header{display:flex;align-items:baseline;gap:1.2vw;margin-bottom:2.5vh}
+  header h1{font-size:4.2vh;font-weight:800;letter-spacing:.05em;color:#a5b4fc}
+  header h1 b{color:#22d3ee;text-shadow:0 0 12px rgba(34,211,238,.6)}
+  header span{font-size:2.2vh;color:#94a3b8}
+  .grid{flex:1;display:grid;grid-template-columns:repeat(5,1fr);grid-auto-rows:17vh;gap:2vh 1.6vw;align-content:start;overflow-y:auto;overflow-x:hidden;padding:1.2vh .8vw;scrollbar-width:none}
+  .grid::-webkit-scrollbar{display:none}
+  .card{border-radius:2vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1vh;font-size:2.8vh;font-weight:700;text-align:center;padding:1vh;
+    background:#1e293b;border:.5vh solid transparent;transition:transform .12s,box-shadow .12s}
+  .card .ic{font-size:6vh}
+  .card.youtube{background:linear-gradient(135deg,#dc2626,#991b1b)}
+  .card.tv{background:linear-gradient(135deg,#2563eb,#1e40af)}
+  .card .tag{font-size:1.8vh;font-weight:600;opacity:.8}
+  .card.focus{transform:scale(1.07);border-color:#fff;box-shadow:0 0 3vh rgba(34,211,238,.7)}
+  
+  .bar{height:13vh;margin:1.5vh -4vw 0;padding:0 4vw;background:#111a2e;border-top:.4vh solid #22d3ee;display:flex;align-items:center;justify-content:space-between}
+  .bar .name{font-size:4vh;font-weight:800;color:#fff}
+  .bar .st{font-size:2.4vh;color:#94a3b8;margin-top:.5vh}
+  .bar .hint{font-size:2.2vh;color:#64748b;text-align:right;line-height:1.5}
+  .dot{display:inline-block;width:1.6vh;height:1.6vh;border-radius:50%;background:#5DDD8F;margin-right:1vw;animation:p 1.2s infinite}
+  #vid{position:fixed;inset:0;width:100%;height:100%;background:#000;display:none;z-index:10;object-fit:contain}
+  #banner{position:fixed;left:2vw;top:11vh;z-index:11;display:none;background:rgba(11,17,32,.88);border-left:.8vh solid #22d3ee;padding:2vh 3vw;border-radius:1.5vh}
+  #banner .n{font-size:5vh;font-weight:800}#banner .s{font-size:2.6vh;color:#94a3b8;margin-top:.6vh}
+  #adbar{position:fixed;left:0;right:0;top:0;z-index:11;display:none;opacity:0;transition:opacity .6s;background:linear-gradient(90deg,#f59e0b,#ea580c);color:#1a0f00;font-weight:800;font-size:2.6vh;padding:1vh 4vw;text-align:center;letter-spacing:.03em}
+  #adbar.on{opacity:1}
+  #tvctl{position:fixed;left:2vw;bottom:calc(2vh + env(safe-area-inset-bottom,0px));z-index:14;display:none;gap:10px}
+  #tvctl button{font-size:4vh;min-width:7vh;height:7vh;border-radius:1.8vh;border:2px solid #22d3ee;background:rgba(11,17,32,.75);color:#fff}
+  @media (max-aspect-ratio:1/1){
+    .grid{grid-template-columns:repeat(2,1fr);grid-auto-rows:15vh}
+    header{flex-direction:column;gap:.4vh}header h1{font-size:3.2vh}header span{font-size:1.8vh}
+    .bar{height:10vh}.bar .name{font-size:3vh}.bar .st{font-size:2vh}.bar .hint{display:none}
+    .card{font-size:2.4vh}.card .ic{font-size:5vh}
+    #tvctl button{font-size:3vh;min-width:6vh;height:6vh}
+  }
+  /* ===== Cartel publicitario sobre la TV ===== */
+  #ad{position:fixed;right:3vw;bottom:6vh;z-index:11;display:none;align-items:center;gap:2vh 1.6vw;background:rgba(11,17,32,.92);border:.5vh solid #22d3ee;border-radius:2vh;padding:2vh 1.6vw;box-shadow:0 0 4vh rgba(34,211,238,.45);max-width:62vw}
+  #ad.show{display:flex;animation:adin .5s ease}
+  #ad img{width:min(26vh,22vw);height:min(26vh,22vw);border-radius:1.2vh;background:#fff;flex-shrink:0}
+  #ad .t{min-width:0}
+  #ad .tag{display:inline-block;background:#34d399;color:#06251a;font-weight:800;font-size:1.9vh;letter-spacing:.08em;padding:.5vh 1.2vh;border-radius:1vh}
+  #ad .n{font-size:4.2vh;font-weight:800;line-height:1.1;margin-top:1vh;color:#fff}
+  #ad .s{font-size:2.5vh;color:#cbd5e1;margin-top:.8vh;line-height:1.25}
+  #ad .w{font-size:3.2vh;font-weight:800;color:#25D366;margin-top:1vh;white-space:nowrap}
+  @keyframes adin{from{opacity:0;transform:translateY(3vh)}to{opacity:1;transform:none}}
+  @media (max-aspect-ratio:1/1){#ad{flex-direction:column;text-align:center;right:4vw;left:4vw;max-width:none;bottom:4vh}#ad img{width:min(30vh,60vw);height:min(30vh,60vw)}#ad .n{font-size:3.2vh}#ad .s{font-size:2.2vh}#ad .w{font-size:2.8vh}}
+
+  /* ===== PUBLICIDAD: Dental Sol Naciente ===== */
+  #ad{position:fixed;right:3vw;bottom:15vh;z-index:13;display:flex;align-items:center;gap:1.6vw;padding:1.6vh 1.8vw;border-radius:2vh;
+    background:linear-gradient(135deg,#1e4f91,#163a6b);color:#fff;border:.4vh solid #34d399;box-shadow:0 0 4vh rgba(0,0,0,.6);
+    opacity:0;transform:translateY(3vh);pointer-events:none;transition:opacity .6s,transform .6s;max-width:60vw}
+  #ad.show{opacity:1;transform:none}
+  body.tvon #ad{bottom:5vh}
+  #ad .qr{width:min(24vh,30vw);height:min(24vh,30vw);background:#fff;border-radius:1.2vh;padding:2vh;flex-shrink:0}
+  #ad .qr img{width:100%;height:100%;display:block}
+  #ad .tx{min-width:0}
+  #ad .nm{font-size:2vh;font-weight:800;letter-spacing:.08em;color:#34d399}
+  #ad .t1{font-size:3.2vh;font-weight:800;line-height:1.1;margin:.4vh 0}
+  #ad .t2{font-size:2.3vh;color:#dbeafe}
+  #ad .wa{font-size:2.8vh;font-weight:800;margin-top:.8vh;color:#fff}
+  @media (max-aspect-ratio:1/1){
+    #ad{right:3vw;left:3vw;bottom:11vh;max-width:none;gap:3vw;padding:1.2vh 3vw}
+    body.tvon #ad{bottom:12vh}
+    #ad .qr{width:min(17vh,38vw);height:min(17vh,38vw);padding:1.6vh}
+    #ad .nm{font-size:1.5vh}#ad .t1{font-size:2.3vh}#ad .t2{font-size:1.7vh}#ad .wa{font-size:2.1vh}
+  }
+  /* ===== Navegador de videos YouTube ===== */
+  #yt{position:fixed;inset:0;z-index:30;display:none;flex-direction:column;background:#0b1120}
+  #yt.open{display:flex}
+  #yt [hidden]{display:none!important}
+  #yt button,#yt input{font:inherit;font-size:16px;border-radius:10px;border:2px solid transparent;color:#fff}
+  #yt button{background:#1e293b;min-height:44px;padding:0 14px;cursor:pointer}
+  #yt input{background:#111a2e;border-color:#334155;min-height:44px;padding:0 12px;min-width:0;flex:1}
+  #yt button:focus,#yt input:focus{outline:0;border-color:#22d3ee;box-shadow:0 0 12px rgba(34,211,238,.6)}
+  .ythead{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;background:#111a2e;border-bottom:3px solid #dc2626}
+  .ythead b{font-size:20px}
+  #yt #ytClose{background:#dc2626;font-size:20px;font-weight:800;min-width:48px}
+  .ytrow{display:flex;gap:8px;padding:10px 12px 0}
+  #yt .ytgo{background:#dc2626;font-weight:700}
+  #ytMsg{padding:8px 12px;color:#94a3b8;font-size:14px;line-height:1.4}
+  #ytKeyBox{padding:0 12px 8px}
+  #ytKeyBox .ytrow{padding:0}
+  #ytList{flex:1;min-height:0;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;align-content:start;padding:4px 12px 16px}
+  #yt .ytitem{display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:6px;text-align:left;height:auto}
+  .ytitem img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:8px;background:#000}
+  .ytitem span{font-size:14px;line-height:1.3;font-weight:700}
+  .ytitem small{font-size:12px;color:#94a3b8;padding-bottom:4px}
+  #ytPlayer{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;padding:10px 12px 12px}
+  #ytFrame{flex:1;min-height:0;background:#000}
+  #ytFrame iframe{width:100%;height:100%;border:0}
+  #yt #ytBack{align-self:flex-start}
+  /* ===== Modo pantalla rota ===== */
+  html.rota{background:#000}
+  html.rota body{position:fixed;left:0;top:0;transform-origin:0 0}
+  .card.rotacard{background:linear-gradient(135deg,#0f766e,#115e59)}
+  #cal{position:fixed;inset:0;z-index:50;display:none;flex-direction:column;align-items:center;justify-content:center;gap:3vh;padding:3vh;text-align:center;background:rgba(11,17,32,.94);border:1.5vh solid #facc15}
+  #cal.open{display:flex}
+  #cal b{font-size:8vh;color:#facc15}
+  #cal p{font-size:5.5vh;line-height:1.3}
+  #cal div{display:flex;flex-wrap:wrap;justify-content:center;gap:2vh}
+  #cal button{font:inherit;font-size:6vh;font-weight:800;min-width:12vh;padding:1.5vh 2.5vh;border:0;border-radius:2vh;background:#334155;color:#fff}
+  @keyframes p{50%{opacity:.3}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header><h1>AUDIO PLAYER <b>SALVATORE</b></h1><span>Escucha la radio. Descubre la música.</span></header>
+  <div class="grid" id="grid"></div>
+  <div class="bar">
+    <div><div class="name" id="npName">Elige una emisora</div><div class="st" id="npStatus">Usa las flechas y OK</div></div>
+    <div class="hint">▶⏸ Pausa / Reanudar<br>⏹ o ← Atrás: Detener<br>TV: ↑↓ o CH± cambian de canal</div>
+  </div>
+</div>
+<div id="ad"><div class="qr"><img alt="QR Dani" src="data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2029%2029%22%20shape-rendering%3D%22crispEdges%22%20fill%3D%22%231e4f91%22%3E%3Crect%20x%3D%220%22%20y%3D%220%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%221%22%20y%3D%220%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%222%22%20y%3D%220%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%223%22%20y%3D%220%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%224%22%20y%3D%220%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%225%22%20y%3D%220%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%226%22%20y%3D%220%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%228%22%20y%3D%220%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2210%22%20y%3D%220%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2213%22%20y%3D%220%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2214%22%20y%3D%220%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2215%22%20y%3D%220%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2217%22%20y%3D%220%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2222%22%20y%3D%220%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2223%22%20y%3D%220%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2224%22%20y%3D%220%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2225%22%20y%3D%220%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2226%22%20y%3D%220%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2227%22%20y%3D%220%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2228%22%20y%3D%220%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%220%22%20y%3D%221%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%226%22%20y%3D%221%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2211%22%20y%3D%221%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2212%22%20y%3D%221%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2215%22%20y%3D%221%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2218%22%20y%3D%221%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2220%22%20y%3D%221%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2222%22%20y%3D%221%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2228%22%20y%3D%221%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%220%22%20y%3D%222%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%222%22%20y%3D%222%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%223%22%20y%3D%222%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%224%22%20y%3D%222%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%226%22%20y%3D%222%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%228%22%20y%3D%222%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%229%22%20y%3D%222%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2213%22%20y%3D%222%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2217%22%20y%3D%222%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2218%22%20y%3D%222%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2222%22%20y%3D%222%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2224%22%20y%3D%222%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2225%22%20y%3D%222%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2226%22%20y%3D%222%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2228%22%20y%3D%222%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%220%22%20y%3D%223%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%222%22%20y%3D%223%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%223%22%20y%3D%223%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%224%22%20y%3D%223%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%226%22%20y%3D%223%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%229%22%20y%3D%223%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2211%22%20y%3D%223%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2215%22%20y%3D%223%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2216%22%20y%3D%223%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2217%22%20y%3D%223%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2219%22%20y%3D%223%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2222%22%20y%3D%223%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2224%22%20y%3D%223%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2225%22%20y%3D%223%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2226%22%20y%3D%223%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2228%22%20y%3D%223%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%220%22%20y%3D%224%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%222%22%20y%3D%224%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%223%22%20y%3D%224%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%224%22%20y%3D%224%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%226%22%20y%3D%224%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2210%22%20y%3D%224%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2212%22%20y%3D%224%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2215%22%20y%3D%224%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2216%22%20y%3D%224%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2218%22%20y%3D%224%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2222%22%20y%3D%224%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2224%22%20y%3D%224%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2225%22%20y%3D%224%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2226%22%20y%3D%224%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2228%22%20y%3D%224%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%220%22%20y%3D%225%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%226%22%20y%3D%225%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%228%22%20y%3D%225%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2211%22%20y%3D%225%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2212%22%20y%3D%225%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2213%22%20y%3D%225%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2214%22%20y%3D%225%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2216%22%20y%3D%225%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2217%22%20y%3D%225%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2218%22%20y%3D%225%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2220%22%20y%3D%225%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2222%22%20y%3D%225%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2228%22%20y%3D%225%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%220%22%20y%3D%226%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%221%22%20y%3D%226%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%222%22%20y%3D%226%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%223%22%20y%3D%226%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%224%22%20y%3D%226%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%225%22%20y%3D%226%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%228%22%20y%3D%226%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2210%22%20y%3D%226%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2212%22%20y%3D%226%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2214%22%20y%3D%226%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2216%22%20y%3D%226%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2218%22%20y%3D%226%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2220%22%20y%3D%226%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2222%22%20y%3D%226%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2223%22%20y%3D%226%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2224%22%20y%3D%226%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2225%22%20y%3D%226%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2226%22%20y%3D%226%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2227%22%20y%3D%226%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2228%22%20y%3D%226%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%229%22%20y%3D%227%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2210%22%20y%3D%227%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2213%22%20y%3D%227%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2219%22%20y%3D%227%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2220%22%20y%3D%227%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%220%22%20y%3D%228%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%222%22%20y%3D%228%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%226%22%20y%3D%228%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%227%22%20y%3D%228%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%229%22%20y%3D%228%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2210%22%20y%3D%228%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2213%22%20y%3D%228%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2215%22%20y%3D%228%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2216%22%20y%3D%228%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2220%22%20y%3D%228%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2223%22%20y%3D%228%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2226%22%20y%3D%228%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2228%22%20y%3D%228%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%221%22%20y%3D%229%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%222%22%20y%3D%229%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%227%22%20y%3D%229%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%228%22%20y%3D%229%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%229%22%20y%3D%229%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2211%22%20y%3D%229%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2212%22%20y%3D%229%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2216%22%20y%3D%229%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2219%22%20y%3D%229%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2220%22%20y%3D%229%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2222%22%20y%3D%229%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2223%22%20y%3D%229%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2227%22%20y%3D%229%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2228%22%20y%3D%229%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%220%22%20y%3D%2210%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%222%22%20y%3D%2210%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%226%22%20y%3D%2210%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%228%22%20y%3D%2210%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%229%22%20y%3D%2210%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2210%22%20y%3D%2210%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2211%22%20y%3D%2210%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2212%22%20y%3D%2210%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2213%22%20y%3D%2210%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2214%22%20y%3D%2210%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2216%22%20y%3D%2210%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2217%22%20y%3D%2210%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2218%22%20y%3D%2210%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2219%22%20y%3D%2210%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2220%22%20y%3D%2210%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2221%22%20y%3D%2210%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2223%22%20y%3D%2210%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2224%22%20y%3D%2210%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2225%22%20y%3D%2210%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2226%22%20y%3D%2210%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2228%22%20y%3D%2210%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%221%22%20y%3D%2211%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%222%22%20y%3D%2211%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%225%22%20y%3D%2211%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%227%22%20y%3D%2211%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%228%22%20y%3D%2211%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2210%22%20y%3D%2211%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2211%22%20y%3D%2211%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2212%22%20y%3D%2211%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2214%22%20y%3D%2211%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2215%22%20y%3D%2211%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2216%22%20y%3D%2211%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2218%22%20y%3D%2211%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2220%22%20y%3D%2211%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2221%22%20y%3D%2211%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2223%22%20y%3D%2211%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2225%22%20y%3D%2211%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%223%22%20y%3D%2212%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%224%22%20y%3D%2212%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%225%22%20y%3D%2212%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%226%22%20y%3D%2212%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%227%22%20y%3D%2212%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2212%22%20y%3D%2212%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2213%22%20y%3D%2212%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2214%22%20y%3D%2212%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2220%22%20y%3D%2212%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2222%22%20y%3D%2212%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2228%22%20y%3D%2212%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%220%22%20y%3D%2213%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%221%22%20y%3D%2213%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%222%22%20y%3D%2213%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%223%22%20y%3D%2213%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%224%22%20y%3D%2213%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%227%22%20y%3D%2213%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%228%22%20y%3D%2213%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%229%22%20y%3D%2213%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2210%22%20y%3D%2213%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2212%22%20y%3D%2213%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2213%22%20y%3D%2213%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2214%22%20y%3D%2213%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2218%22%20y%3D%2213%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2219%22%20y%3D%2213%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2220%22%20y%3D%2213%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2221%22%20y%3D%2213%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2222%22%20y%3D%2213%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2223%22%20y%3D%2213%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2227%22%20y%3D%2213%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2228%22%20y%3D%2213%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%220%22%20y%3D%2214%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%221%22%20y%3D%2214%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%222%22%20y%3D%2214%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%225%22%20y%3D%2214%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%226%22%20y%3D%2214%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%228%22%20y%3D%2214%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%229%22%20y%3D%2214%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2215%22%20y%3D%2214%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2217%22%20y%3D%2214%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2218%22%20y%3D%2214%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2219%22%20y%3D%2214%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2220%22%20y%3D%2214%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2222%22%20y%3D%2214%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2223%22%20y%3D%2214%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2228%22%20y%3D%2214%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%220%22%20y%3D%2215%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%221%22%20y%3D%2215%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%222%22%20y%3D%2215%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%223%22%20y%3D%2215%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%225%22%20y%3D%2215%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%227%22%20y%3D%2215%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%229%22%20y%3D%2215%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2211%22%20y%3D%2215%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2212%22%20y%3D%2215%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2213%22%20y%3D%2215%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2219%22%20y%3D%2215%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2220%22%20y%3D%2215%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2222%22%20y%3D%2215%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2223%22%20y%3D%2215%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2224%22%20y%3D%2215%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%221%22%20y%3D%2216%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%222%22%20y%3D%2216%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%224%22%20y%3D%2216%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%226%22%20y%3D%2216%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2213%22%20y%3D%2216%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2215%22%20y%3D%2216%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2216%22%20y%3D%2216%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2219%22%20y%3D%2216%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2220%22%20y%3D%2216%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2222%22%20y%3D%2216%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2223%22%20y%3D%2216%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2228%22%20y%3D%2216%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%223%22%20y%3D%2217%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%224%22%20y%3D%2217%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%227%22%20y%3D%2217%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%229%22%20y%3D%2217%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2212%22%20y%3D%2217%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2216%22%20y%3D%2217%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2218%22%20y%3D%2217%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2219%22%20y%3D%2217%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2220%22%20y%3D%2217%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2221%22%20y%3D%2217%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2222%22%20y%3D%2217%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2223%22%20y%3D%2217%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2226%22%20y%3D%2217%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2227%22%20y%3D%2217%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2228%22%20y%3D%2217%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%220%22%20y%3D%2218%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%221%22%20y%3D%2218%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%222%22%20y%3D%2218%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%223%22%20y%3D%2218%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%226%22%20y%3D%2218%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%229%22%20y%3D%2218%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2210%22%20y%3D%2218%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2212%22%20y%3D%2218%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2213%22%20y%3D%2218%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2214%22%20y%3D%2218%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2216%22%20y%3D%2218%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2217%22%20y%3D%2218%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2218%22%20y%3D%2218%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2219%22%20y%3D%2218%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2220%22%20y%3D%2218%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2221%22%20y%3D%2218%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2222%22%20y%3D%2218%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2224%22%20y%3D%2218%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2225%22%20y%3D%2218%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2228%22%20y%3D%2218%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%222%22%20y%3D%2219%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%223%22%20y%3D%2219%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%225%22%20y%3D%2219%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2210%22%20y%3D%2219%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2212%22%20y%3D%2219%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2214%22%20y%3D%2219%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2215%22%20y%3D%2219%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2216%22%20y%3D%2219%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2219%22%20y%3D%2219%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2220%22%20y%3D%2219%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2222%22%20y%3D%2219%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2223%22%20y%3D%2219%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%220%22%20y%3D%2220%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%221%22%20y%3D%2220%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%223%22%20y%3D%2220%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%224%22%20y%3D%2220%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%225%22%20y%3D%2220%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%226%22%20y%3D%2220%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%227%22%20y%3D%2220%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%229%22%20y%3D%2220%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2210%22%20y%3D%2220%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2213%22%20y%3D%2220%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2214%22%20y%3D%2220%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2217%22%20y%3D%2220%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2218%22%20y%3D%2220%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2220%22%20y%3D%2220%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2221%22%20y%3D%2220%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2222%22%20y%3D%2220%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2223%22%20y%3D%2220%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2224%22%20y%3D%2220%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2225%22%20y%3D%2220%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2227%22%20y%3D%2220%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%228%22%20y%3D%2221%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2211%22%20y%3D%2221%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2213%22%20y%3D%2221%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2214%22%20y%3D%2221%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2217%22%20y%3D%2221%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2220%22%20y%3D%2221%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2224%22%20y%3D%2221%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2225%22%20y%3D%2221%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2226%22%20y%3D%2221%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2228%22%20y%3D%2221%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%220%22%20y%3D%2222%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%221%22%20y%3D%2222%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%222%22%20y%3D%2222%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%223%22%20y%3D%2222%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%224%22%20y%3D%2222%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%225%22%20y%3D%2222%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%226%22%20y%3D%2222%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%228%22%20y%3D%2222%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%229%22%20y%3D%2222%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2211%22%20y%3D%2222%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2212%22%20y%3D%2222%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2215%22%20y%3D%2222%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2220%22%20y%3D%2222%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2222%22%20y%3D%2222%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2224%22%20y%3D%2222%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2228%22%20y%3D%2222%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%220%22%20y%3D%2223%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%226%22%20y%3D%2223%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2210%22%20y%3D%2223%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2211%22%20y%3D%2223%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2213%22%20y%3D%2223%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2217%22%20y%3D%2223%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2220%22%20y%3D%2223%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2224%22%20y%3D%2223%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2227%22%20y%3D%2223%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2228%22%20y%3D%2223%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%220%22%20y%3D%2224%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%222%22%20y%3D%2224%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%223%22%20y%3D%2224%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%224%22%20y%3D%2224%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%226%22%20y%3D%2224%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%229%22%20y%3D%2224%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2211%22%20y%3D%2224%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2213%22%20y%3D%2224%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2215%22%20y%3D%2224%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2216%22%20y%3D%2224%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2217%22%20y%3D%2224%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2219%22%20y%3D%2224%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2220%22%20y%3D%2224%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2221%22%20y%3D%2224%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2222%22%20y%3D%2224%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2223%22%20y%3D%2224%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2224%22%20y%3D%2224%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2225%22%20y%3D%2224%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2227%22%20y%3D%2224%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%220%22%20y%3D%2225%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%222%22%20y%3D%2225%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%223%22%20y%3D%2225%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%224%22%20y%3D%2225%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%226%22%20y%3D%2225%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%229%22%20y%3D%2225%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2210%22%20y%3D%2225%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2216%22%20y%3D%2225%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2219%22%20y%3D%2225%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2221%22%20y%3D%2225%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2224%22%20y%3D%2225%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2225%22%20y%3D%2225%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2226%22%20y%3D%2225%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2227%22%20y%3D%2225%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%220%22%20y%3D%2226%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%222%22%20y%3D%2226%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%223%22%20y%3D%2226%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%224%22%20y%3D%2226%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%226%22%20y%3D%2226%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%228%22%20y%3D%2226%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2210%22%20y%3D%2226%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2211%22%20y%3D%2226%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2212%22%20y%3D%2226%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2214%22%20y%3D%2226%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2216%22%20y%3D%2226%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2217%22%20y%3D%2226%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2218%22%20y%3D%2226%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2220%22%20y%3D%2226%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2221%22%20y%3D%2226%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2224%22%20y%3D%2226%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2227%22%20y%3D%2226%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2228%22%20y%3D%2226%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%220%22%20y%3D%2227%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%226%22%20y%3D%2227%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2211%22%20y%3D%2227%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2215%22%20y%3D%2227%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2216%22%20y%3D%2227%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2218%22%20y%3D%2227%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2220%22%20y%3D%2227%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2225%22%20y%3D%2227%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%220%22%20y%3D%2228%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%221%22%20y%3D%2228%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%222%22%20y%3D%2228%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%223%22%20y%3D%2228%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%224%22%20y%3D%2228%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%225%22%20y%3D%2228%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%226%22%20y%3D%2228%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%228%22%20y%3D%2228%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2210%22%20y%3D%2228%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2213%22%20y%3D%2228%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2217%22%20y%3D%2228%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2218%22%20y%3D%2228%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2220%22%20y%3D%2228%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2222%22%20y%3D%2228%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2224%22%20y%3D%2228%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2225%22%20y%3D%2228%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3Crect%20x%3D%2228%22%20y%3D%2228%22%20width%3D%221.02%22%20height%3D%221.02%22/%3E%3C/svg%3E"></div><div class="tx"><div class="nm">DENTAL SOL NACIENTE</div><div class="t1">Consultorio Odontológico</div><div class="t2">Escanea y habla con Dani<br>Agenda tu cita en 1 minuto</div><div class="wa">📱 WhatsApp 963 845 681</div></div></div>
+<video id="vid" playsinline></video>
+<div id="tvctl"><button id="bPrev" aria-label="Anterior">‹</button><button id="bNext" aria-label="Siguiente">›</button><button id="bClose" aria-label="Cerrar">✕</button></div>
+<div id="adbar"><span id="adtxt"></span></div>
+<div id="banner"><div class="n" id="bnName"></div><div class="s" id="bnStatus"></div></div>
+<div id="ad"><img alt="QR Dani" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAaQAAAGkAQMAAABEgsN2AAAABlBMVEX///8URowMwP9aAAAFdklEQVR42u2csY/cRBTGf89e8KIAXkFBh5cKRANF+t0iSNRUdCn4A2iQKO2jokOi45+AgoJUnE+ipKCkwydRJBU+RVG8xOePYjz27t2GSw7lSM7zijvv3nw31vjte9/75s1CsGDBggV7cSyRN0CqAROgAkgbVmrJ/JAWIALmA77A3MuIAmMNLGasiVj6IdHw46ktoF5AlMzMzOaArIBcD0x6ZLclVcBJBBs3ZjGiOvcfWgBKKJjBthuFlb8Eqr0UanZFd9g88R2uJJUApoO3OrMbMot1MMcsUeHG5JK/3HeHtn+CInjU1FGreya1kHSwMZVA2l4813zn13LfqLDyE0Slj6wAjs1Uu3eyjRUXzhVRhjUMqO0EfGRA7BhTIohbThbDIHdpAGlYw2mhokuhbCjj0hY2BnCQtaxqOE5kWTsUhDUX5LNorAJD1rtOqMIz86eztANQ5Xh4rsOtd5/0DgvW4XlNF+XpuDqIJUlF3EejWJJIG1a1STV5eX6uocBb+/rVOd9i5txqTrEMKz9Bj5IacrmQ9roToVSb1JAftuS6LzWQNvDSWPaZ1NBLnqwcKq+Hd3NJaiBrfZALKz8Zj3IaAfGXpPKBCWDlfvVu4nTzbovPu6D19Svf4APT9WMOV4S6hllPKiGvTGUqshaSFsDpUVKZSGrJ9zLzxcjZ5tGoR11wh/Vzv4aLS6HqENmSFjYRmApgdWJ5BZzEKuLOPmjGXZjZNmoOoK15i4FS2f5wFbLDC4taPvkuDE4SX+knPWxQZSpdrcfsR6mCTHkfrnjtzjmUC1xbqFQ+QRZ9hZi14XlNLeulLWCqYqkyqYZMAiDpvENk/abxmblEtbMLU+xWgMuw8lP1qDe/dSz7Rkve8BGJfr+t+P5fIuvev7Xsd4ntULq1E6M6r1etGlTFQ1dMJqk21yATez4fXbCpHJ4X10dpX/cvT5yGvjw1NuY29E4NIqekn5rZME1fFhKrp/auLHSX2aAeeHkh1EQTqXx7yxtUOqFcEqlE2roiL/bRRlWsnlJF2+rBdmlUEEFzNt0V89BxNzH1oNPpTSD2Qnkm/Zp1LFZS+7Hf+CuIVS63VSyf36rxUp3n634A8WN2AxdXuBp1UA+uWI/KXTOdej3KcXHH14ckV+ypEEcVK5HPhSWoit3wxPH5oJlPzqMGsdw5RGnym8ZqIGnJfDjamavZybDLaEy2M5iPDcKLsPKT8ygfjWKVO6WY63HpvIJQjnOlkppePehcy+e4YbNrZYhR00I95BcgXvev/9bOiD8HPnH3LOFfeS1zqOpyLxlArl5TCFmPKZ2t8KGo4bNVC1nfH2WNRt8AVjAnuXMmqg1dBj0q1g7KsaugmU8v6yUNeYOq6DvVSNXoG407uhf/IX0uVbCqdph5g8peaW92UbGLXOp7XP7vWu/5R11lNfpM7/Cs9TwqkZrEsaZERbpb9p0/7+COzmQNJI5EZY3bRkbhszzBGPWy9MkfKqSKVNKhfigTqY5Vxt+Ttbxxu+PtBarsi3PVoa8QewVU9ZDqBh4V7z/lV4TndY1R7/gzxQ/sRnFqtgTQV+uNce9VAI4+BWbbHeT+EJ9zmJVLdarxdNyzK+ncvl5Y+Umh1mOT5m9AdebP3VmFM1bhSXrvO4l8z7q3Oqz8ZFHRTmvA3DuX2YKDNRwt/oVH+bqwdroogoaiGvb/wsoznROgo4wQkdZwOnPnQq07frfhZAEb49gu+I6FsWuK1ssLQbd5Pr8T41mjjsyiEmh+hkdmdnN7zN0PdWDvsa9Pr+dR/uiDb9xUNVxuvRs+y5OJUdF4LfOXrlWKRd8fBUOr1Nlar+j7ozINzNwfckj0eM0hPC+ucX9UsGDBggUL9p/tHx2/fLfj0JySAAAAAElFTkSuQmCC"><div class="t"><span class="tag">CONSULTORIO ODONTOLÓGICO</span><div class="n">DENTAL SOL NACIENTE</div><div class="s">Escanea el QR y habla con Dani:<br>te responde al instante y agenda tu cita en 1 minuto</div><div class="w">WhatsApp 963 845 681</div></div></div>
+<div id="yt" role="dialog" aria-label="YouTube">
+  <div class="ythead"><b>▶ YouTube</b><button id="ytClose" aria-label="Cerrar YouTube">✕</button></div>
+  <form class="ytrow" id="ytForm"><input id="ytQ" type="search" placeholder="Buscar o pegar enlace de YouTube" autocomplete="off"><button class="ytgo" type="submit">Buscar</button></form>
+  <div id="ytMsg"></div>
+  <div id="ytKeyBox" hidden><form class="ytrow" id="ytKeyForm"><input id="ytKey" placeholder="Pega aquí tu clave API" autocomplete="off"><button type="submit">Guardar</button></form></div>
+  <div id="ytList"></div>
+  <div id="ytPlayer" hidden><button id="ytBack">‹ Volver a los videos</button><div id="ytFrame"></div></div>
+</div>
+<div id="cal"><b id="calTitle"></b><p id="calHelp"></p>
+  <div><button data-k="37">◀</button><button data-k="38">▲</button><button data-k="40">▼</button><button data-k="39">▶</button></div>
+  <div><button data-k="13">OK: cambiar</button><button data-k="27">Guardar</button></div>
+  <div><button id="calOff">Quitar modo</button></div>
+</div>
+<audio id="aud" autoplay></audio>
+<script>
+// ===== Config =====
+const PROXY = "https://radtv.netlify.app/radio-proxy";
+const RB = ["https://de1.api.radio-browser.info","https://de2.api.radio-browser.info","https://at1.api.radio-browser.info","https://nl1.api.radio-browser.info"];
+
+const STATIONS = [
+  {name:"RPP", icon:"📻", search:"RPP", cc:"PE"},
+  {name:"Ritmo Romántica", icon:"💗", search:"Ritmo Romantica", cc:"PE"},
+  {name:"Studio 92", icon:"🎵", search:"Studio 92", cc:"PE"},
+  {name:"Exitosa", icon:"📰", search:"Exitosa", cc:"PE"},
+  {name:"Radio Moda", icon:"🎧", search:"Moda", cc:"PE"},
+  {name:"Panamericana", icon:"🇵🇪", search:"Panamericana", cc:"PE"},
+  {name:"Radio Nacional", icon:"🎙️", search:"Radio Nacional", cc:"PE"},
+  {name:"La Zona", icon:"🔊", search:"La Zona", cc:"PE"},
+  {name:"CNN Radio", icon:"🌎", search:"CNN", cc:""},
+  // 👇 Navegador de videos YouTube (se abre dentro de la app) 👇
+  {name:"YouTube", icon:"▶️", cls:"youtube", tag:"VER VIDEOS", isYT:true},
+  {name:"Pantalla rota", icon:"🖥️", cls:"rotacard", tag:"AJUSTAR IMAGEN", isRota:true},
+  // 👇 TV por enlace: abren la página oficial / directorio (siempre al día) 👇
+  {name:"Famelack", icon:"🌍", cls:"tv", tag:"TV · RADIO · WEBCAMS", isLink:true, url:"https://famelack.com/"}
+];
+
+// ⚠️ Estos enlaces de TV pueden caerse (los canales cambian de servidor). Para TV siempre al día usa RPP TV / Famelack.
+const TV_STATIONS = [
+  {name:"LATINA", icon:"📺", tv:true, urls:[
+    "https://redirector.rudo.video/hls-video/567ffde3fa319fadf3419efda25619456231dfea/latina/latina.smil/playlist.m3u8",
+    "https://cablered.iptvperu.tv:1936/cablered/latina_new/playlist.m3u8",
+    "http://190.93.224.42/LATINA/index.m3u8"]},
+  {name:"AMÉRICA TV", icon:"📺", tv:true, fallbackPage:"https://tvgo.americatv.com.pe/", maxCycles:1, urls:[
+    "https://live-bd1.tv360.bitel.com.pe/manifest/america/master_clean_source.m3u8",
+    "http://45.171.108.253:8888/AMERICA/index.m3u8",
+    "http://190.93.224.42/AMERICA-TV/index.m3u8",
+    "http://bantel-cdn1.iptvperu.tv:1935/btnscrtn/america.stream/playlist.m3u8",
+    "http://187.102.210.46/AMERICA/index.m3u8"]},
+  {name:"RPP TV", icon:"📺", tv:true, urls:[
+    "https://redirector.rudo.video/hls-video/567ffde3fa319fadf3419efda25619456231dfea/rpptv/rpptv.smil/playlist.m3u8"]},
+  {name:"TV PERÚ", icon:"🇵🇪", tv:true, urls:[
+    "https://cdnhd.iblups.com/hls/777b4d4cc0984575a7d14f6ee57dbcaf7.m3u8",
+    "https://cablered.iptvperu.tv:1936/cablered/tvperu_new/playlist.m3u8"]},
+  {name:"ATV", icon:"📺", tv:true, urls:[
+    "https://d2b5h5wyivfnfl.cloudfront.net/live/25046411-8673-4dec-8ae8-5b41984f34e1/ts:abr.m3u8",
+    "https://d19e55ehz2il4i.cloudfront.net/ts:abr.m3u8"]},
+  {name:"ATV+", icon:"📺", tv:true, urls:[
+    "https://d26l0c7cli5gzs.cloudfront.net/ts:abr.m3u8"]},
+  {name:"GLOBAL TV", icon:"📺", tv:true, urls:[
+    "https://live-evg7.tv360.bitel.com.pe/bitel/global_abr/playlist.m3u8",
+    "https://cablered.iptvperu.tv:1936/cablered/global.stream/playlist.m3u8"]},
+  {name:"LATINA NOTICIAS", icon:"📰", tv:true, urls:[
+    "https://redirector.rudo.video/hls-video/567ffde3fa319fadf3419efda25619456231dfea/latinanoticias/latinanoticias.smil/playlist.m3u8"]}
+];
+const ALL = STATIONS.concat(TV_STATIONS);
+
+const grid=document.getElementById('grid'), aud=document.getElementById('aud');
+const npName=document.getElementById('npName'), npStatus=document.getElementById('npStatus');
+let idx=0, cards=[], playing=null;
+
+ALL.forEach((s,i)=>{
+  const d=document.createElement('div');
+  d.className='card '+(s.cls||'')+(s.tv?' tv':'');
+  d.innerHTML=`<span class="ic">${s.icon}</span><span>${s.name}</span>${s.tv?'<span class="tag">TV EN VIVO</span>':(s.tag?`<span class="tag">${s.tag}</span>`:'')}`;
+  d.onclick=()=>{idx=i;focusCard();start(s);};
+  grid.appendChild(d); cards.push(d);
+});
+function focusCard(){cards.forEach((c,i)=>c.classList.toggle('focus',i===idx));try{cards[idx].scrollIntoView({block:'nearest'});}catch(e){}}
+focusCard();
+
+async function lookup(s){
+  const p=new URLSearchParams({name:s.search,limit:"10",hidebroken:"true",order:"clickcount",reverse:"true"});
+  if(s.cc)p.set("countrycode",s.cc);
+  for(const sv of RB){
+    try{const r=await fetch(sv+"/json/stations/search?"+p);if(!r.ok)continue;
+      const j=(await r.json()).filter(x=>x.url_resolved);if(j.length)return j[0].url_resolved;}catch(e){}
+  }
+  return null;
+}
+function viaProxy(u){return PROXY+"?url="+encodeURIComponent(u);}
+
+async function play(s){
+  stopTV(true);
+  playing=s; npName.textContent=s.name; npStatus.textContent="Conectando…";
+  let url=s.url||await lookup(s);
+  if(!url){npStatus.textContent="No se encontró la emisora ahora mismo";return;}
+  const needProxy=url.startsWith('http://') && location.protocol==='https:';
+  aud.src=needProxy?viaProxy(url):url;
+  aud._raw=url; aud._triedProxy=needProxy; aud._s=s; aud._retries=0;
+  aud.play().catch(()=>{});
+}
+aud.addEventListener('playing',()=>{npStatus.innerHTML='<span class="dot"></span>Sonando ahora';aud._retries=0;});
+aud.addEventListener('pause',()=>{if(playing)npStatus.textContent='Pausado';});
+aud.addEventListener('waiting',()=>{if(playing)npStatus.textContent='Conectando…';});
+aud.addEventListener('error',()=>{
+  if(!playing)return;
+  if(aud._raw && aud._raw.startsWith('http://') && !aud._triedProxy){
+    aud._triedProxy=true; aud.src=viaProxy(aud._raw); aud.play().catch(()=>{}); return;
+  }
+  if(aud._retries<6){
+    aud._retries++; npStatus.textContent='Reconectando… ('+aud._retries+')';
+    setTimeout(()=>{if(playing){aud.src=(aud._triedProxy?viaProxy(aud._raw):aud._raw)+(aud._raw.includes('?')?'&':'?')+'_t='+Date.now();aud.play().catch(()=>{});}},Math.min(2000*aud._retries,15000));
+  } else npStatus.textContent='Se perdió la señal. Elige la emisora otra vez.';
+});
+function stopAll(){playing=null;aud.pause();aud.removeAttribute('src');aud.load();npName.textContent='Elige una emisora';npStatus.textContent='Usa las flechas y OK';}
+function togglePause(){if(!playing)return;aud.paused?aud.play().catch(()=>{}):aud.pause();}
+
+// ===== TV en vivo (HLS) =====
+const vid=document.getElementById('vid'), banner=document.getElementById('banner');
+const bnName=document.getElementById('bnName'), bnStatus=document.getElementById('bnStatus');
+let tvCur=null, tvIdx=0, tvSrc=0, hls=null, tvTimer=null, bnTimer=null, tvSeq=0;
+const tvctl=document.getElementById('tvctl');
+document.getElementById('bPrev').onclick=()=>tvStep(-1);
+document.getElementById('bNext').onclick=()=>tvStep(1);
+document.getElementById('bClose').onclick=()=>{ if(history.state&&history.state.tv)history.back(); else stopTV(); };
+vid.addEventListener('click',()=>showBanner(vid.paused?'Pausado':'En vivo'));
+window.addEventListener('popstate',()=>{ if(tvCur)stopTV(); });
+const NATIVE_HLS = !!vid.canPlayType('application/vnd.apple.mpegurl');
+
+function loadHls(){
+  return new Promise((res,rej)=>{
+    if(window.Hls) return res();
+    const add=src=>{const sc=document.createElement('script');sc.src=src;sc.onload=res;sc.onerror=()=>src==='hls.min.js'?add('https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js'):rej();document.head.appendChild(sc);};
+    add('hls.min.js');
+  });
+}
+
+// ===== Cartel publicitario (sale sobre la TV cada cierto rato) =====
+const AD_FIRST=20000, AD_SHOW=20000, AD_EVERY=90000; // ms: primera vez a los 20 s, dura 20 s, repite cada 90 s
+const adEl=document.getElementById('ad'); let adTimer=null;
+function adStop(){clearTimeout(adTimer);adEl.classList.remove('show');}
+function adCycle(wait){
+  clearTimeout(adTimer);
+  adTimer=setTimeout(()=>{
+    if(!tvCur)return;
+    adEl.classList.add('show');
+    adTimer=setTimeout(()=>{adEl.classList.remove('show');adCycle(AD_EVERY-AD_SHOW);},AD_SHOW);
+  },wait);
+}
+function adStart(){adStop();adCycle(AD_FIRST);}
+function showBanner(txt){bnName.textContent=tvCur?tvCur.name:'';bnStatus.textContent=txt;banner.style.display='block';clearTimeout(bnTimer);bnTimer=setTimeout(()=>banner.style.display='none',4000);}
+function tvUrls(s){ return location.protocol==='https:'?s.urls.filter(x=>x.startsWith('https')):s.urls; }
+// ===== Publicidad propia sobre la TV (editar aquí los mensajes) =====
+const ADS = [
+  "🦷 SOL NACIENTE · Consultorio Dental"
+];
+const AD_FIRST_MS=5000, AD_SHOW_MS=8000, AD_GAP_MS=20000;
+const adbar=document.getElementById('adbar'), adtxt=document.getElementById('adtxt');
+let adT=null, adI=0;
+function adStop(){clearTimeout(adT); adbar.classList.remove('on'); adbar.style.display='none';}
+function adStart(){
+  adStop(); if(!ADS.length)return;
+  const show=()=>{
+    adtxt.textContent=ADS[adI++%ADS.length];
+    adbar.style.display='block'; requestAnimationFrame(()=>adbar.classList.add('on'));
+    adT=setTimeout(()=>{adbar.classList.remove('on'); adT=setTimeout(()=>{adbar.style.display='none'; adT=setTimeout(show,AD_GAP_MS);},700);},AD_SHOW_MS);
+  };
+  adT=setTimeout(show,AD_FIRST_MS);
+}
+function stopTV(silent){
+  tvSeq++; clearTimeout(tvTimer); clearTimeout(bnTimer); adStop();
+  if(hls){try{hls.destroy();}catch(e){} hls=null;}
+  try{vid.pause();vid.removeAttribute('src');vid.load();}catch(e){}
+  vid.style.display='none'; banner.style.display='none'; tvctl.style.display='none'; tvCur=null; adStop();
+  if(!silent){npName.textContent='Elige una emisora';npStatus.textContent='Usa las flechas y OK';}
+}
+function start(s){ 
+  if(s.isYT){openYT();return;}
+  if(s.isRota){openCal();return;}
+  if(s.isLink) { window.location.href = s.url; return; } // 👈 REDIRECCIÓN A LA PLAYLIST
+  if(s.tv)playTV(s); else play(s); 
+}
+function playTV(s){
+  playing=null; aud.pause(); aud.removeAttribute('src'); aud.load();
+  tvCur=s; tvIdx=TV_STATIONS.indexOf(s); tvSrc=0;
+  npName.textContent=s.name; npStatus.textContent='TV en vivo';
+  vid.style.display='block'; tvctl.style.display='flex'; adStart(); adStart();
+  try{if(!(history.state&&history.state.tv))history.pushState({tv:1},'');}catch(e){}
+  tryTV();
+}
+function tryTV(){
+  const seq=++tvSeq;
+  if(hls){try{hls.destroy();}catch(e){} hls=null;}
+  clearTimeout(tvTimer);
+  const ch=tvCur, memKey='tv_ok_'+ch.name;
+  let urls=tvUrls(ch).slice();
+  try{const good=localStorage.getItem(memKey); if(good&&urls.includes(good)) urls=[good].concat(urls.filter(u=>u!==good));}catch(e){}
+  if(!urls.length){showBanner('Esta señal solo funciona en la app instalada (no en https)');return;}
+  const START=10000, STALL=20000, MAX_CYCLES=ch.maxCycles||6, PAUSE=3000;
+  let i=0, cycles=0, stallTimer=null, netRetries=0, mediaRecovers=0, started=false;
+  const teardown=()=>{if(hls){try{hls.destroy();}catch(e){} hls=null;} clearTimeout(tvTimer); clearTimeout(stallTimer); netRetries=0; mediaRecovers=0; started=false;};
+  const next=()=>{
+    if(seq!==tvSeq) return;
+    teardown();
+    if(i>=urls.length){
+      if(++cycles>=MAX_CYCLES){
+        if(ch.fallbackPage){
+          showBanner('Abriendo América TV GO…');
+          setTimeout(()=>{ if(seq!==tvSeq)return; let w=null; try{w=window.open(ch.fallbackPage,'_blank','noopener');}catch(e){} if(!w)window.location.href=ch.fallbackPage; },2500);
+          return;
+        }
+        showBanner('Sin señal ahora mismo. ← Atrás para volver');return;
+      }
+      i=0; showBanner('Reconectando… ('+cycles+'/'+(MAX_CYCLES-1)+')');
+      tvTimer=setTimeout(()=>{if(seq===tvSeq)attempt();},PAUSE); return;
+    }
+    attempt();
+  };
+  const attempt=()=>{
+    const url=urls[i++];
+    showBanner('Conectando… '+i+'/'+urls.length);
+    tvTimer=setTimeout(next,START);
+    const armStall=()=>{clearTimeout(stallTimer);stallTimer=setTimeout(()=>{if(seq===tvSeq){showBanner('Señal lenta, probando otra…');next();}},STALL);};
+    vid.onplaying=()=>{if(seq!==tvSeq)return;clearTimeout(tvTimer);clearTimeout(stallTimer);started=true;cycles=0;showBanner('En vivo');try{localStorage.setItem(memKey,url);}catch(e){}};
+    vid.onwaiting=()=>{if(seq===tvSeq&&started&&vid.readyState<3)armStall();};
+    vid.onstalled=vid.onwaiting;
+    vid.ontimeupdate=()=>{if(seq===tvSeq&&!vid.paused)clearTimeout(stallTimer);};
+    vid.onerror=()=>{if(!started)next();};
+    loadHls().then(()=>true,()=>false).then(ok=>{
+      if(seq!==tvSeq)return;
+      if(ok&&window.Hls&&Hls.isSupported()){
+        hls=new Hls({
+          lowLatencyMode:false,
+          maxBufferLength:30, maxMaxBufferLength:60, backBufferLength:20,
+          liveSyncDurationCount:5, liveMaxLatencyDurationCount:14,
+          maxBufferHole:0.6, nudgeMaxRetry:8,
+          startLevel:0, testBandwidth:false, startFragPrefetch:true, capLevelToPlayerSize:true,
+          abrEwmaDefaultEstimate:1000000, abrBandWidthFactor:0.8, abrBandWidthUpFactor:0.5,
+          manifestLoadingTimeOut:10000, manifestLoadingMaxRetry:1,
+          levelLoadingTimeOut:10000, levelLoadingMaxRetry:3, levelLoadingRetryDelay:1000,
+          fragLoadingTimeOut:15000, fragLoadingMaxRetry:4, fragLoadingRetryDelay:1000
+        });
+        hls.on(Hls.Events.MANIFEST_PARSED,()=>{
+          try{const lv=hls.levels||[]; if(lv.length>1){let cap=0; lv.forEach((l,k)=>{if((l.height||0)<=480)cap=k;}); hls.autoLevelCapping=cap;}}catch(e){}
+        });
+        hls.on(Hls.Events.ERROR,(e,d)=>{
+          if(!d.fatal||!hls)return;
+          if(!started){next();return;}
+          if(d.type===Hls.ErrorTypes.NETWORK_ERROR&&netRetries<4){
+            netRetries++; showBanner('Reconectando señal…');
+            setTimeout(()=>{if(seq===tvSeq&&hls){try{hls.startLoad();}catch(x){}}},1200*netRetries); return;
+          }
+          if(d.type===Hls.ErrorTypes.MEDIA_ERROR&&mediaRecovers<3){
+            mediaRecovers++; try{if(mediaRecovers===2)hls.swapAudioCodec(); hls.recoverMediaError(); return;}catch(x){}
+          }
+          next();
+        });
+        hls.loadSource(url); hls.attachMedia(vid); vid.play().catch(()=>{});
+      } else if(vid.canPlayType('application/vnd.apple.mpegurl')){
+        vid.src=url; vid.play().catch(()=>{});
+      } else { next(); }
+    });
+  };
+  next();
+}
+function tvStep(d){ if(!tvCur)return; const n=TV_STATIONS.length, k=(tvIdx+d+n)%n; idx=STATIONS.length+k; focusCard(); playTV(TV_STATIONS[k]); }
+
+
+// ===== Publicidad: Dental Sol Naciente (sale mientras suena la radio o se ve la TV) =====
+(function(){
+  const ad=document.getElementById('ad');
+  const SHOW_MS=15000, GAP_MS=75000, FIRST_MS=10000;
+  let activeFor=0, visible=false, timer=0;
+  const isOn=()=>(tvCur&&!vid.paused)||(playing&&!aud.paused);
+  function setTV(){document.body.classList.toggle('tvon',!!tvCur);}
+  setInterval(()=>{
+    setTV();
+    if(visible){ if(!isOn()){ad.classList.remove('show');visible=false;activeFor=0;} return; }
+    if(!isOn()){activeFor=0;return;}
+    activeFor+=1000;
+    const need = timer ? GAP_MS : FIRST_MS;
+    if(activeFor>=need){
+      visible=true; timer=1; activeFor=0; ad.classList.add('show');
+      setTimeout(()=>{ad.classList.remove('show');visible=false;},SHOW_MS);
+    }
+  },1000);
+})();
+
+// ===== Navegador de videos YouTube =====
+// Opcional: pega tu clave de "YouTube Data API v3" entre las comillas para que busque en todos tus equipos.
+const YT_API_KEY = "";
+const ytBox=document.getElementById('yt'), ytQ=document.getElementById('ytQ'), ytMsg=document.getElementById('ytMsg');
+const ytList=document.getElementById('ytList'), ytPlayer=document.getElementById('ytPlayer'), ytFrame=document.getElementById('ytFrame');
+const ytKeyBox=document.getElementById('ytKeyBox'), ytForm=document.getElementById('ytForm');
+let ytSeq=0;
+const ytIsOpen=()=>ytBox.classList.contains('open');
+function ytGetKey(){if(YT_API_KEY)return YT_API_KEY;try{return localStorage.getItem('yt_key')||'';}catch(e){return memKeyYT;}}
+let memKeyYT='';
+function ytSetKey(k){memKeyYT=k;try{localStorage.setItem('yt_key',k);}catch(e){}}
+function ytText(t){return new DOMParser().parseFromString(t||'','text/html').documentElement.textContent;}
+function ytIdFrom(t){
+  const m=t.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:[^\s#]*&)?v=|shorts\/|live\/|embed\/))([\w-]{11})/);
+  return m?m[1]:null;
+}
+function ytShowList(){ytFrame.innerHTML='';ytPlayer.hidden=true;ytList.hidden=false;ytForm.hidden=false;ytMsg.hidden=false;}
+function ytPlay(id){
+  const f=document.createElement('iframe');
+  f.referrerPolicy='strict-origin-when-cross-origin';
+  f.allow='autoplay; encrypted-media; picture-in-picture'+(rota.on?'':'; fullscreen');
+  f.allowFullscreen=!rota.on; // la pantalla completa se saldría del pedazo sano
+ f.title='Video de YouTube';
+  f.src='https://www.youtube.com/embed/'+id+'?autoplay=1&playsinline=1&rel=0';
+  ytFrame.innerHTML=''; ytFrame.appendChild(f);
+  ytList.hidden=true; ytKeyBox.hidden=true; ytMsg.hidden=true; ytPlayer.hidden=false;
+  document.getElementById('ytBack').focus();
+}
+function ytNeedKey(msg){ytKeyBox.hidden=false;ytMsg.textContent=msg||'Para buscar videos aquí necesitas una clave gratuita de YouTube Data API v3. Mientras tanto, puedes pegar el enlace de un video arriba.';}
+async function ytLoad(q){
+  const key=ytGetKey(); ytShowList();
+  if(!key){ytNeedKey();return;}
+  const seq=++ytSeq; ytList.innerHTML=''; ytKeyBox.hidden=true; ytMsg.textContent='Cargando…';
+  const p=new URLSearchParams(q
+    ?{part:'snippet',type:'video',videoEmbeddable:'true',maxResults:'24',regionCode:'PE',relevanceLanguage:'es',q:q,key:key}
+    :{part:'snippet,status',chart:'mostPopular',maxResults:'24',regionCode:'PE',key:key});
+  try{
+    const r=await fetch('https://www.googleapis.com/youtube/v3/'+(q?'search':'videos')+'?'+p);
+    const j=await r.json();
+    if(seq!==ytSeq)return;
+    if(!r.ok){
+      const why=JSON.stringify(j.error||{});
+      if(/quota|rateLimit/i.test(why))ytMsg.textContent='Se acabó el cupo de búsquedas de hoy. Puedes pegar el enlace de un video.';
+      else ytNeedKey('YouTube rechazó la consulta. Revisa tu clave o sus restricciones: '+ytText(j.error&&j.error.message));
+      return;
+    }
+    const items=(j.items||[]).filter(v=>!v.status||v.status.embeddable!==false);
+    ytMsg.textContent=items.length?(q?'Resultados':'Populares en Perú'):'No se encontraron videos.';
+    items.forEach(v=>{
+      const id=typeof v.id==='string'?v.id:v.id.videoId, sn=v.snippet;
+      const b=document.createElement('button'); b.className='ytitem';
+      const im=document.createElement('img'); im.src=(sn.thumbnails.medium||sn.thumbnails.default).url; im.alt=''; im.loading='lazy';
+      const t=document.createElement('span'); t.textContent=ytText(sn.title);
+      const c=document.createElement('small'); c.textContent=ytText(sn.channelTitle);
+      b.append(im,t,c); b.onclick=()=>ytPlay(id); ytList.appendChild(b);
+    });
+  }catch(e){if(seq===ytSeq)ytMsg.textContent='No se pudo conectar. Revisa tu internet.';}
+}
+function openYT(){
+  stopTV(true); stopAll();               // apaga radio y TV para que no se mezcle el sonido
+  document.getElementById('ad').classList.remove('show');
+  ytBox.classList.add('open'); ytShowList();
+  try{history.pushState({yt:1},'');}catch(e){}
+  if(!ytList.children.length)ytLoad(ytQ.value.trim());
+  document.getElementById('ytClose').focus();
+}
+function hideYT(){ytSeq++;ytShowList();ytBox.classList.remove('open');focusCard();}
+function closeYT(){const had=history.state&&history.state.yt;hideYT();if(had)history.back();}
+document.getElementById('ytClose').onclick=closeYT;
+document.getElementById('ytBack').onclick=()=>{ytShowList();if(!ytList.children.length)ytLoad(ytQ.value.trim());ytQ.focus();};
+ytForm.onsubmit=e=>{e.preventDefault();const q=ytQ.value.trim(),id=ytIdFrom(q);if(id)ytPlay(id);else ytLoad(q);};
+document.getElementById('ytKeyForm').onsubmit=e=>{e.preventDefault();const k=document.getElementById('ytKey').value.trim();if(k){ytSetKey(k);ytLoad(ytQ.value.trim());}};
+window.addEventListener('popstate',()=>{if(ytIsOpen())hideYT();});
+function ytKeys(e){
+  const k=e.keyCode, el=document.activeElement, typing=el&&el.tagName==='INPUT';
+  if(k===27||k===10009||(k===8&&!typing)){e.preventDefault();ytPlayer.hidden?closeYT():document.getElementById('ytBack').click();return;}
+  if(k<37||k>40||(typing&&(k===37||k===39)))return;
+  const f=[...ytBox.querySelectorAll('button,input')].filter(x=>x.offsetParent!==null);
+  const n=Math.max(0,Math.min(f.length-1,f.indexOf(el)+(k===37||k===38?-1:1)));
+  e.preventDefault(); f[n].focus(); f[n].scrollIntoView({block:'nearest'});
+}
+
+// ===== Modo pantalla rota: mete toda la app en la parte sana =====
+// x, y = esquina superior izquierda de la zona sana; w, h = ancho y alto (en % de la pantalla). Medido de la foto.
+const ROTA_BASE={on:false,x:66,y:37,w:33,h:62,fill:false};
+let rota=Object.assign({},ROTA_BASE), calStep=0;
+try{Object.assign(rota,JSON.parse(localStorage.getItem('rota')||'{}'));}catch(e){}
+// Enlace directo: ?rota=1 activa, ?rota=0 desactiva
+const rotaQ=new URLSearchParams(location.search).get('rota');
+if(rotaQ==='1')rota.on=true;
+if(rotaQ==='0')rota=Object.assign({},ROTA_BASE);
+const cal=document.getElementById('cal');
+function rotaSave(){try{localStorage.setItem('rota',JSON.stringify(rota));}catch(e){}}
+function rotaApply(){
+  document.documentElement.classList.toggle('rota',rota.on);
+  const b=document.body.style;
+  if(!rota.on){b.transform='';return;}
+  let sx=rota.w/100, sy=rota.h/100;
+  if(!rota.fill)sx=sy=Math.min(sx,sy);   // proporcional: pegado a la esquina inferior derecha de la zona sana
+  const W=innerWidth, H=innerHeight;
+  const tx=W*(rota.x+rota.w)/100-W*sx, ty=H*(rota.y+rota.h)/100-H*sy;
+  b.transform='translate('+tx+'px,'+ty+'px) scale('+sx+','+sy+')';
+}
+function calText(){
+  document.getElementById('calTitle').textContent=['MOVER','TAMAÑO','FORMA'][calStep];
+  document.getElementById('calHelp').textContent=[
+    'Flechas: mueven la imagen',
+    '◀ ▶ ancho · ▲ ▼ alto',
+    'Flechas: '+(rota.fill?'LLENAR (estirada)':'PROPORCIONAL (sin estirar)')][calStep]+' · OK: cambiar · Atrás: guardar';
+}
+function openCal(){rota.on=true;calStep=0;rotaApply();calText();cal.classList.add('open');}
+function closeCal(){cal.classList.remove('open');rotaSave();focusCard();}
+function calKey(k){
+  if([27,8,10009].includes(k)){closeCal();return;}
+  if(k===13){calStep=(calStep+1)%3;calText();return;}
+  if(k<37||k>40)return;
+  const lim=(v,a,b)=>Math.max(a,Math.min(b,v));
+  const dx=k===37?-1:k===39?1:0, dy=k===38?-1:k===40?1:0;
+  if(calStep===0){rota.x=lim(rota.x+dx,0,100-rota.w);rota.y=lim(rota.y+dy,0,100-rota.h);}
+  else if(calStep===1){
+    // ▲ agranda el alto y ▶ el ancho; crece hacia arriba y la izquierda si ya toca el borde
+    rota.w=lim(rota.w+dx,20,100);rota.h=lim(rota.h-dy,20,100);
+    rota.x=lim(rota.x,0,100-rota.w);rota.y=lim(rota.y,0,100-rota.h);
+  } else rota.fill=!rota.fill;
+  rotaApply();calText();rotaSave();
+}
+cal.querySelectorAll('button[data-k]').forEach(b=>b.onclick=()=>{b.blur();calKey(+b.dataset.k);});
+document.getElementById('calOff').onclick=()=>{rota=Object.assign({},ROTA_BASE);rotaApply();closeCal();};
+window.addEventListener('keydown',e=>{
+  if(cal.classList.contains('open')){e.preventDefault();e.stopPropagation();calKey(e.keyCode);return;}
+  // tecla 0 del control: abre el ajuste desde cualquier parte
+  if(e.keyCode===48&&document.activeElement.tagName!=='INPUT'){e.preventDefault();e.stopPropagation();openCal();}
+},true);
+window.addEventListener('resize',rotaApply);
+rotaApply(); if(rota.on)rotaSave();
+
+// ===== Control remoto =====
+let COLS=5;
+function calcCols(){try{COLS=Math.max(1,getComputedStyle(grid).gridTemplateColumns.split(' ').length);}catch(e){}}
+calcCols(); window.addEventListener('resize',calcCols);
+document.addEventListener('keydown',e=>{
+  if(ytIsOpen()){ytKeys(e);return;}
+  if(tvCur){
+    switch(e.keyCode){
+      case 38: case 427: tvStep(1); break;
+      case 40: case 428: tvStep(-1); break;
+      case 13: showBanner(vid.paused?'Pausado':'En vivo'); break;
+      case 10252: case 415: case 19: case 179: vid.paused?vid.play().catch(()=>{}):vid.pause(); break;
+      case 413: case 178: case 10009: case 8: case 27: stopTV(); break;
+      default: return;
+    }
+    e.preventDefault(); return;
+  }
+  switch(e.keyCode){
+    case 37: if(idx%COLS>0)idx--; break;
+    case 39: if(idx%COLS<COLS-1&&idx<cards.length-1)idx++; break;
+    case 38: if(idx-COLS>=0)idx-=COLS; break;
+    case 40: if(idx+COLS<cards.length)idx+=COLS; else if(idx<cards.length-1&&Math.floor(idx/COLS)<Math.floor((cards.length-1)/COLS))idx=cards.length-1; break;
+    case 13: start(ALL[idx]); break;
+    case 10252: case 415: case 19: case 179: togglePause(); break;
+    case 413: case 178: stopAll(); break;
+    case 10009: case 8: case 27:
+      if(playing)stopAll(); else if(window.tizen)tizen.application.getCurrentApplication().exit(); break;
+    default: return;
+  }
+  e.preventDefault(); focusCard();
+});
+try{ if(window.tizen&&tizen.tvinputdevice){['MediaPlayPause','MediaPlay','MediaPause','MediaStop','ChannelUp','ChannelDown'].forEach(k=>{try{tizen.tvinputdevice.registerKey(k);}catch(e){}});} }catch(e){}
+if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
+  window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+}
+</script>
+</body>
+</html>
