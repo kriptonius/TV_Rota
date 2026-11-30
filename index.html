@@ -122,6 +122,10 @@
   #cal div{display:flex;flex-wrap:wrap;justify-content:center;gap:2vh}
   #cal button{font:inherit;font-size:6vh;font-weight:800;min-width:12vh;padding:1.5vh 2.5vh;border:0;border-radius:2vh;background:#334155;color:#fff}
   @keyframes p{50%{opacity:.3}}
+  /* QR abajo a la izquierda: extremo contrario a la insignia de Netlify */
+  #ad,body.tvon #ad{left:2vw;right:auto;top:auto;bottom:2vh;margin:0;width:fit-content}
+  body.tvon #ad{bottom:12vh}          /* queda encima de las pestañitas de canal */
+  @media (max-aspect-ratio:1/1){#ad{max-width:94vw}}
 </style>
 </head>
 <body>
