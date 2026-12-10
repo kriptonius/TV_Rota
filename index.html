@@ -217,14 +217,20 @@ const STATIONS = [
   {name:"Exitosa", icon:"📰", search:"Exitosa", cc:"PE"},
   {name:"Pantalla rota", icon:"🖥️", cls:"rotacard", tag:"AJUSTAR IMAGEN", isRota:true},
   {name:"Panamericana", icon:"🇵🇪", search:"Panamericana", cc:"PE"},
-  {name:"Radio Nacional", icon:"🎙️", search:"Radio Nacional", cc:"PE"},
-  {name:"La Zona", icon:"🔊", search:"La Zona", cc:"PE"},
+  {name:"Cumbia Peruana", icon:"💃", search:"Cumbia", cc:"PE"},
+  {name:"Chicha y Cumbia", icon:"🪩", search:"Chicha", cc:"PE"},
+  {name:"Peru Folk Radio", icon:"🪕", search:"Peru Folk", alt:["Folklore","Huayno","Andina"], cc:"PE"},
   {name:"CNN Radio", icon:"🌎", search:"CNN", cc:""},
   // 👇 Navegador de videos YouTube (se abre dentro de la app) 👇
   {name:"YouTube", icon:"▶️", cls:"youtube", tag:"VER VIDEOS", isYT:true},
-  {name:"Radio Moda", icon:"🎧", search:"Moda", cc:"PE"},
+  {name:"Mates para niños", icon:"🧮", cls:"youtube", tag:"CLASES EN ESPAÑOL", isYT:true, ytQuery:"matemáticas para niños de primaria clases en español"},
+  {name:"Rai Radio 1", icon:"🇮🇹", search:"Rai Radio 1", cc:"IT"},
+  {name:"CBN Brasil", icon:"🇧🇷", search:"CBN", cc:"BR"},
   // 👇 TV por enlace: abren la página oficial / directorio (siempre al día) 👇
-  {name:"Famelack", icon:"🌍", cls:"tv", tag:"TV · RADIO · WEBCAMS", isLink:true, url:"https://famelack.com/"}
+  {name:"DW NEWS", icon:"🌎", tv:true, fallbackPage:"https://www.dw.com/en/live-tv/channel-english", maxCycles:2, urls:[
+    "https://dwamdstream102.akamaized.net/hls/live/2015525/dwstream102/index.m3u8",
+    "https://live-hls-apps-aje-fa.getaj.net/AJE/index.m3u8",
+    "https://live.france24.com/hls/live/2037218/F24_EN_HI_HLS/master_5000.m3u8"]}
 ];
 
 // ⚠️ Estos enlaces de TV pueden caerse (los canales cambian de servidor). Para TV siempre al día usa RPP TV / Famelack.
@@ -244,11 +250,19 @@ const TV_STATIONS = [
   {name:"TV PERÚ", icon:"🇵🇪", tv:true, urls:[
     "https://cdnhd.iblups.com/hls/777b4d4cc0984575a7d14f6ee57dbcaf7.m3u8",
     "https://cablered.iptvperu.tv:1936/cablered/tvperu_new/playlist.m3u8"]},
-  {name:"ATV", icon:"📺", tv:true, urls:[
-    "https://d2b5h5wyivfnfl.cloudfront.net/live/25046411-8673-4dec-8ae8-5b41984f34e1/ts:abr.m3u8",
-    "https://d19e55ehz2il4i.cloudfront.net/ts:abr.m3u8"]},
-  {name:"ATV+", icon:"📺", tv:true, urls:[
-    "https://d26l0c7cli5gzs.cloudfront.net/ts:abr.m3u8"]},
+  {name:"ATV ANDORRA", icon:"🇦🇩", tv:true, fallbackPage:"https://www.rtva.ad/en-directe/atv", maxCycles:1, urls:[
+    "https://play.cdn.enetres.net/56495F77FD124FECA75590A906965F2C021/021/playlist.m3u8"]},
+  {name:"FRANCE 24", icon:"🇫🇷", tv:true, fallbackPage:"https://www.france24.com/fr/direct", maxCycles:1, urls:[
+    "https://live.france24.com/hls/live/2037179/F24_FR_HI_HLS/master_5000.m3u8"]},
+  {name:"TAGESSCHAU 24", icon:"🇩🇪", tv:true, fallbackPage:"https://www.tagesschau.de/multimedia/livestreams/index.html", maxCycles:2, urls:[
+    "https://tagesschau.akamaized.net/hls/live/2020115/tagesschau/tagesschau_1/master.m3u8",
+    "https://dwamdstream106.akamaized.net/hls/live/2015530/dwstream106/index.m3u8"]},
+  {name:"CCTV-4 中文", icon:"🇨🇳", tv:true, fallbackPage:"https://www.cgtn.com/live", maxCycles:2, urls:[
+    "http://hsv4dcdn.qnqcdn.net/gdcucc-livod.qn-cdn.gitv.tv/gitv_live/G_CCTV-4-HQ/G_CCTV-4-HQ.m3u8?p=GITV&area=GD_CUCC&$4M",
+    "http://hsv4dcdn.qnqcdn.net/gdcucc-livod.qn-cdn.gitv.tv/gitv_live/G_CCTV-13-HQ/G_CCTV-13-HQ.m3u8?p=GITV&area=GD_CUCC&$4M"]},
+  {name:"BLOOMBERG TV", icon:"💼", tv:true, maxCycles:2, urls:[
+    "https://bloomberg.com/media-manifest/streams/us.m3u8",
+    "https://www.bloomberg.com/media-manifest/streams/originals-global.m3u8"]},
   {name:"GLOBAL TV", icon:"📺", tv:true, urls:[
     "https://live-evg7.tv360.bitel.com.pe/bitel/global_abr/playlist.m3u8",
     "https://cablered.iptvperu.tv:1936/cablered/global.stream/playlist.m3u8"]},
@@ -272,21 +286,26 @@ function focusCard(){cards.forEach((c,i)=>c.classList.toggle('focus',i===idx));t
 focusCard();
 
 async function lookup(s){
-  const p=new URLSearchParams({name:s.search,limit:"10",hidebroken:"true",order:"clickcount",reverse:"true"});
-  if(s.cc)p.set("countrycode",s.cc);
-  for(const sv of RB){
-    try{const r=await fetch(sv+"/json/stations/search?"+p);if(!r.ok)continue;
-      const j=(await r.json()).filter(x=>x.url_resolved);if(j.length)return j[0].url_resolved;}catch(e){}
+  const out=[];
+  for(const term of [s.search].concat(s.alt||[])){
+    const p=new URLSearchParams({name:term,limit:"15",hidebroken:"true",order:"clickcount",reverse:"true"});
+    if(s.cc)p.set("countrycode",s.cc);
+    for(const sv of RB){
+      try{const r=await fetch(sv+"/json/stations/search?"+p);if(!r.ok)continue;
+        (await r.json()).forEach(x=>{if(x.url_resolved&&!out.includes(x.url_resolved))out.push(x.url_resolved);});break;}catch(e){}
+    }
+    if(out.length>=4)break;
   }
-  return null;
+  return out.length?out.slice(0,6):null;
 }
 function viaProxy(u){return PROXY+"?url="+encodeURIComponent(u);}
 
 async function play(s){
   stopTV(true);
   playing=s; npName.textContent=s.name; npStatus.textContent="Conectando…";
-  let url=s.url||await lookup(s);
-  if(!url){npStatus.textContent="No se encontró la emisora ahora mismo";return;}
+  const found=s.url?[s.url]:await lookup(s);
+  if(!found||!found.length){npStatus.textContent="No se encontró la emisora ahora mismo";return;}
+  aud._cands=found; aud._ci=0; let url=found[0];
   const needProxy=url.startsWith('http://') && location.protocol==='https:';
   aud.src=needProxy?viaProxy(url):url;
   aud._raw=url; aud._triedProxy=needProxy; aud._s=s; aud._retries=0;
@@ -299,6 +318,12 @@ aud.addEventListener('error',()=>{
   if(!playing)return;
   if(aud._raw && aud._raw.startsWith('http://') && !aud._triedProxy){
     aud._triedProxy=true; aud.src=viaProxy(aud._raw); aud.play().catch(()=>{}); return;
+  }
+  // esta señal falló: probar la siguiente emisora encontrada con ese nombre
+  if(aud._cands && aud._ci<aud._cands.length-1){
+    aud._ci++; const u=aud._cands[aud._ci]; const np=u.startsWith('http://') && location.protocol==='https:';
+    aud._raw=u; aud._triedProxy=np; aud._retries=0; npStatus.textContent='Probando otra señal…';
+    aud.src=np?viaProxy(u):u; aud.play().catch(()=>{}); return;
   }
   if(aud._retries<6){
     aud._retries++; npStatus.textContent='Reconectando… ('+aud._retries+')';
@@ -368,7 +393,7 @@ function stopTV(silent){
   if(!silent){npName.textContent='Elige una emisora';npStatus.textContent='Usa las flechas y OK';}
 }
 function start(s){ 
-  if(s.isYT){openYT();return;}
+  if(s.isYT){openYT(s.ytQuery);return;}
   if(s.isRota){openCal();return;}
   if(s.isLink) { window.top.location.href = s.url; return; } // 👈 REDIRECCIÓN A LA PLAYLIST
   if(s.tv)playTV(s); else play(s); 
@@ -481,7 +506,7 @@ function tvStep(d){ if(!tvCur)return; const n=TV_STATIONS.length, k=(tvIdx+d+n)%
 
 // ===== Navegador de videos YouTube =====
 // Opcional: pega tu clave de "YouTube Data API v3" entre las comillas para que busque en todos tus equipos.
-const YT_API_KEY = "AIzaSyB3RjQ7dRlHZzTbWDNEVbdtHjY-hU8iT1I";
+const YT_API_KEY = "";
 const ytBox=document.getElementById('yt'), ytQ=document.getElementById('ytQ'), ytMsg=document.getElementById('ytMsg');
 const ytList=document.getElementById('ytList'), ytPlayer=document.getElementById('ytPlayer'), ytFrame=document.getElementById('ytFrame');
 const ytKeyBox=document.getElementById('ytKeyBox'), ytForm=document.getElementById('ytForm');
@@ -573,12 +598,12 @@ function vozEscuchar(){
 }
 ytMic.onclick=vozEscuchar;
 
-function openYT(){
+function openYT(q){
   stopTV(true); stopAll();               // apaga radio y TV para que no se mezcle el sonido
   document.getElementById('ad').classList.remove('show');
   ytBox.classList.add('open'); ytShowList();
   try{history.pushState({yt:1},'');}catch(e){}
-  if(!ytList.children.length)ytLoad(ytQ.value.trim());
+  if(q){ytQ.value=q;ytLoad(q);} else if(!ytList.children.length)ytLoad(ytQ.value.trim());
   document.getElementById('ytClose').focus();
 }
 function hideYT(){vozParar();ytSeq++;ytShowList();ytBox.classList.remove('open');focusCard();}
