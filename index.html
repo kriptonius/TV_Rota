@@ -234,7 +234,7 @@ const STATIONS = [
   {name:"Rai Radio 1", icon:"🇮🇹", search:"Rai Radio 1", cc:"IT"},
   {name:"CBN Brasil", icon:"🇧🇷", search:"CBN", cc:"BR"},
   // 👇 TV por enlace: abren la página oficial / directorio (siempre al día) 👇
-  {name:"DW NEWS", icon:"🌎", tv:true, fallbackPage:"https://www.dw.com/en/live-tv/channel-english", maxCycles:2, urls:[
+  {name:"DW NEWS", icon:"🌎", tv:true, maxCycles:2, urls:[
     "https://dwamdstream102.akamaized.net/hls/live/2015525/dwstream102/index.m3u8",
     "https://live-hls-apps-aje-fa.getaj.net/AJE/index.m3u8",
     "https://live.france24.com/hls/live/2037218/F24_EN_HI_HLS/master_5000.m3u8"]}
@@ -257,20 +257,34 @@ const TV_STATIONS = [
   {name:"TV PERÚ", icon:"🇵🇪", tv:true, urls:[
     "https://cdnhd.iblups.com/hls/777b4d4cc0984575a7d14f6ee57dbcaf7.m3u8",
     "https://cablered.iptvperu.tv:1936/cablered/tvperu_new/playlist.m3u8"]},
-  {name:"TAGESSCHAU 24", icon:"🇩🇪", tv:true, fallbackPage:"https://www.tagesschau.de/multimedia/livestreams/index.html", maxCycles:2, urls:[
+  {name:"TAGESSCHAU 24", icon:"🇩🇪", tv:true, maxCycles:3, urls:[
     "https://tagesschau.akamaized.net/hls/live/2020115/tagesschau/tagesschau_1/master.m3u8",
+    "https://w-live2weltcms.akamaized.net/hls/live/2041019/Welt-LivePGM/index.m3u8",
+    "https://zdf-hls-19.akamaized.net/hls/live/2016502/de/veryhigh/master.m3u8",
     "https://dwamdstream106.akamaized.net/hls/live/2015530/dwstream106/index.m3u8"]},
-  {name:"CCTV-4 中文", icon:"🇨🇳", tv:true, fallbackPage:"https://www.cgtn.com/live", maxCycles:2, urls:[
-    "http://hsv4dcdn.qnqcdn.net/gdcucc-livod.qn-cdn.gitv.tv/gitv_live/G_CCTV-4-HQ/G_CCTV-4-HQ.m3u8?p=GITV&area=GD_CUCC&$4M",
-    "http://hsv4dcdn.qnqcdn.net/gdcucc-livod.qn-cdn.gitv.tv/gitv_live/G_CCTV-13-HQ/G_CCTV-13-HQ.m3u8?p=GITV&area=GD_CUCC&$4M"]},
+  {name:"FRANCE 24", icon:"🇫🇷", tv:true, maxCycles:3, urls:[
+    "https://live.france24.com/hls/live/2037179/F24_FR_HI_HLS/master_5000.m3u8",
+    "https://ncdn-live-bfm.pfd.sfr.net/shls/LIVE$BFM_TV/index.m3u8?end=END&start=LIVE"]},
+  {name:"RAI NEWS 24", icon:"🇮🇹", tv:true, maxCycles:3, urls:[
+    "https://d3k8wzt41aflvx.cloudfront.net/RAINEWS24/Live.m3u8",
+    "https://d3k8wzt41aflvx.cloudfront.net/TGCOM24/Live.m3u8",
+    "https://live02-seg.msf.cdn.mediaset.net/live/ch-kf/kf-clr.isml/index.m3u8",
+    "https://mediapolis.rai.it/relinker/relinkerServlet.htm?cont=1&output=7&forceUserAgent=rainet/4.0.5",
+    "https://euronews.alteox.app/hls/it_stream.m3u8"]},
+  {name:"RECORD NEWS", icon:"🇧🇷", tv:true, maxCycles:3, urls:[
+    "https://rnw-rn.otteravision.com/rnw/rn/rnw_rn.m3u8",
+    "https://streaming.cnnbrasil.com.br/cnndigital_main.m3u8",
+    "https://player-tvcultura.stream.uol.com.br/live/tvcultura.m3u8"]},
+  {name:"CHINA 中文", icon:"🇨🇳", tv:true, maxCycles:3, urls:[
+    "https://dash2.antik.sk/live/test_cctv_tizen/playlist.m3u8",
+    "https://chibrics.mediacdn.ru/cdn/brics/chinese/playlist.m3u8",
+    "https://global.cgtn.cicc.media.caton.cloud/master/cgtn-america.m3u8"]},
   {name:"BLOOMBERG TV", icon:"💼", tv:true, maxCycles:2, urls:[
     "https://bloomberg.com/media-manifest/streams/us.m3u8",
     "https://www.bloomberg.com/media-manifest/streams/originals-global.m3u8"]},
   {name:"GLOBAL TV", icon:"📺", tv:true, urls:[
     "https://live-evg7.tv360.bitel.com.pe/bitel/global_abr/playlist.m3u8",
-    "https://cablered.iptvperu.tv:1936/cablered/global.stream/playlist.m3u8"]},
-  {name:"LATINA NOTICIAS", icon:"📰", tv:true, urls:[
-    "https://redirector.rudo.video/hls-video/567ffde3fa319fadf3419efda25619456231dfea/latinanoticias/latinanoticias.smil/playlist.m3u8"]}
+    "https://cablered.iptvperu.tv:1936/cablered/global.stream/playlist.m3u8"]}
 ];
 const ALL = STATIONS.concat(TV_STATIONS);
 
@@ -400,6 +414,7 @@ function stopTV(silent){
   if(!silent){npName.textContent='Elige una emisora';npStatus.textContent='Usa las flechas y OK';}
 }
 function start(s){ 
+  if(s.ytLive){openYT(null,s.ytLive);return;}
   if(s.isYT){openYT(s.ytQuery);return;}
   if(s.isRota){openCal();return;}
   if(s.isLink) { window.top.location.href = s.url; return; } // 👈 REDIRECCIÓN A LA PLAYLIST
@@ -528,14 +543,14 @@ function ytIdFrom(t){
   return m?m[1]:null;
 }
 function ytShowList(){ytFrame.innerHTML='';ytPlayer.hidden=true;ytList.hidden=false;ytForm.hidden=false;ytMsg.hidden=false;}
-function ytPlay(id){
+function ytPlay(id,canal){
   if(typeof vozParar==='function')vozParar();
   const f=document.createElement('iframe');
   f.referrerPolicy='strict-origin-when-cross-origin';
   f.allow='autoplay; encrypted-media; picture-in-picture'+(rota.on?'':'; fullscreen');
   f.allowFullscreen=!rota.on; // la pantalla completa se saldría del pedazo sano
  f.title='Video de YouTube';
-  f.src='https://www.youtube.com/embed/'+id+'?autoplay=1&playsinline=1&rel=0';
+  f.src=canal?'https://www.youtube.com/embed/live_stream?channel='+id+'&autoplay=1&playsinline=1&rel=0':'https://www.youtube.com/embed/'+id+'?autoplay=1&playsinline=1&rel=0';
   ytFrame.innerHTML=''; ytFrame.appendChild(f);
   ytList.hidden=true; ytKeyBox.hidden=true; ytMsg.hidden=true; ytPlayer.hidden=false;
   document.getElementById('ytBack').focus();
@@ -605,12 +620,12 @@ function vozEscuchar(){
 }
 ytMic.onclick=vozEscuchar;
 
-function openYT(q){
+function openYT(q,live){
   stopTV(true); stopAll();               // apaga radio y TV para que no se mezcle el sonido
   document.getElementById('ad').classList.remove('show');
   ytBox.classList.add('open'); ytShowList();
   try{history.pushState({yt:1},'');}catch(e){}
-  if(q){ytQ.value=q;ytLoad(q);} else if(!ytList.children.length)ytLoad(ytQ.value.trim());
+  if(live){ytSeq++;ytPlay(live.ch||live.id,!!live.ch);} else if(q){ytQ.value=q;ytLoad(q);} else if(!ytList.children.length)ytLoad(ytQ.value.trim());
   document.getElementById('ytClose').focus();
 }
 function hideYT(){vozParar();ytSeq++;ytShowList();ytBox.classList.remove('open');focusCard();}
