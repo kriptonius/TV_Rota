@@ -127,6 +127,14 @@
   html.framed #scrl{display:flex;flex-direction:column;gap:1.2vh;position:fixed;right:1vw;top:24vh;z-index:15}
   html.framed #scrl button{width:9vh;height:9vh;border-radius:2vh;border:.5vh solid #22d3ee;background:#0b1120e6;color:#fff;font-size:5vh;line-height:1;cursor:pointer}
   html.framed #scrl button:active{background:#22d3ee;color:#0b1120}
+  /* TV con puntero (control tipo mouse): flechas para bajar/subir la lista también en pantalla completa */
+  @media (hover:hover) and (pointer:fine){
+    html:not(.framed) #scrl{display:flex;flex-direction:column;gap:1.2vh;position:fixed;right:.8vw;top:38vh;z-index:15}
+    html:not(.framed) #scrl button{width:8vh;height:8vh;border-radius:2vh;border:.5vh solid #22d3ee;background:#0b1120e6;color:#fff;font-size:4.5vh;line-height:1;cursor:pointer}
+    html:not(.framed) #scrl button:active{background:#22d3ee;color:#0b1120}
+    html:not(.framed) .grid{padding-right:9.5vh}
+    body.tvon #scrl{display:none!important}
+  }
   .card.rotacard{background:linear-gradient(135deg,#0f766e,#115e59)}
   #cal{position:fixed;inset:0;z-index:50;display:none;flex-direction:column;align-items:center;justify-content:center;gap:3vh;padding:3vh;text-align:center;background:rgba(11,17,32,.94);border:1.5vh solid #facc15}
   #cal.open{display:flex}
