@@ -108,6 +108,8 @@
   html.host,html.host body{background:#000}
   html.host body>*:not(#rotaFrame){display:none!important}
   #rotaFrame{position:fixed;border:0;transform-origin:0 0;background:#0b1120}
+  #rotaExit{display:none;position:fixed;right:1vw;bottom:1vh;z-index:99999;padding:.8em 1.2em;border-radius:1em;background:#dc2626;color:#fff;font:700 clamp(12px,2.2vh,22px) sans-serif;text-decoration:none;border:2px solid #fff}
+  html.host #rotaExit{display:block}
   html.framed header span,html.framed header .logo{display:none}
   html.framed .grid{grid-auto-rows:19vh}
   html.framed .card{font-size:3.8vh;gap:.5vh;line-height:1.15}html.framed .card .ic{font-size:6.5vh}html.framed .card .tag{font-size:2.5vh}
@@ -191,8 +193,8 @@ if(window.ROTA_HOST){
   let z=rota;
   const layout=()=>{
     const bw=innerWidth*z.w/100, bh=innerHeight*z.h/100;
-    const vw=400, vh=Math.round(vw*bh/bw), k=bw/vw;   // la app se acomoda en vertical, sin deformarse
-    Object.assign(fr.style,{width:vw+'px',height:vh+'px',left:innerWidth*z.x/100+'px',top:innerHeight*z.y/100+'px',transform:'scale('+k+')'});
+    // tamaño real (sin escalar): así el video de la TV se ve bien en LG, Samsung, etc.
+    Object.assign(fr.style,{width:Math.round(bw)+'px',height:Math.round(bh)+'px',left:Math.round(innerWidth*z.x/100)+'px',top:Math.round(innerHeight*z.y/100)+'px',transform:'none'});
   };
   addEventListener('resize',layout);
   addEventListener('message',e=>{
@@ -206,6 +208,9 @@ if(window.ROTA_HOST){
     fr.src=location.pathname; layout();
     fr.onload=()=>fr.contentWindow.focus();
     document.body.appendChild(fr);
+    // salida siempre a la vista: vuelve a la pantalla completa normal
+    const ex=document.createElement('a'); ex.id='rotaExit'; ex.textContent='✕ Pantalla completa'; ex.href=location.pathname+'?rota=0';
+    document.documentElement.appendChild(ex);
   });
 }
 </script>
@@ -528,7 +533,7 @@ function tvStep(d){ if(!tvCur)return; const n=TV_STATIONS.length, k=(tvIdx+d+n)%
 
 // ===== Navegador de videos YouTube =====
 // Opcional: pega tu clave de "YouTube Data API v3" entre las comillas para que busque en todos tus equipos.
-const YT_API_KEY = "AIzaSyB3RjQ7dRlHZzTbWDNEVbdtHjY-hU8iT1I";
+const YT_API_KEY = "";
 const ytBox=document.getElementById('yt'), ytQ=document.getElementById('ytQ'), ytMsg=document.getElementById('ytMsg');
 const ytList=document.getElementById('ytList'), ytPlayer=document.getElementById('ytPlayer'), ytFrame=document.getElementById('ytFrame');
 const ytKeyBox=document.getElementById('ytKeyBox'), ytForm=document.getElementById('ytForm');
