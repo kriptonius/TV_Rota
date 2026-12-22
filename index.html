@@ -66,6 +66,7 @@
     opacity:0;transform:translateY(3vh);pointer-events:none;transition:opacity .6s,transform .6s;max-width:60vw}
   #ad.show{opacity:1;transform:none}
   body.tvon #ad{bottom:5vh}
+  body.tvon .app{visibility:hidden}
   #ad .qr{width:min(24vh,30vw);height:min(24vh,30vw);background:#fff;border-radius:1.2vh;padding:2vh;flex-shrink:0}
   #ad .qr img{width:100%;height:100%;display:block}
   #ad .tx{min-width:0}
@@ -370,6 +371,12 @@ document.getElementById('bClose').onclick=()=>{ if(history.state&&history.state.
 vid.addEventListener('click',()=>showBanner(vid.paused?'Pausado':'En vivo'));
 window.addEventListener('popstate',()=>{ if(tvCur)stopTV(); });
 const NATIVE_HLS = !!vid.canPlayType('application/vnd.apple.mpegurl');
+const FLIPPED={};
+function usarNativo(){
+  if(!NATIVE_HLS)return false;
+  try{const m=localStorage.getItem('nativehls'); if(m==='1')return true; if(m==='0')return false;}catch(e){}
+  return /Web0S|webOS|NetCast|SmartTV|SMART-TV|HbbTV/i.test(navigator.userAgent); // TV LG y similares: su reproductor propio muestra mejor el video
+}
 
 function loadHls(){
   return new Promise((res,rej)=>{
@@ -466,14 +473,19 @@ function tryTV(){
     showBanner('Conectando… '+i+'/'+urls.length);
     tvTimer=setTimeout(next,START);
     const armStall=()=>{clearTimeout(stallTimer);stallTimer=setTimeout(()=>{if(seq===tvSeq){showBanner('Señal lenta, probando otra…');next();}},STALL);};
-    vid.onplaying=()=>{if(seq!==tvSeq)return;clearTimeout(tvTimer);clearTimeout(stallTimer);started=true;cycles=0;showBanner('En vivo');try{localStorage.setItem(memKey,url);}catch(e){}};
+    vid.onplaying=()=>{if(seq!==tvSeq)return;clearTimeout(tvTimer);clearTimeout(stallTimer);started=true;cycles=0;showBanner('En vivo');try{localStorage.setItem(memKey,url);}catch(e){}
+      // si hay sonido pero no imagen, cambia de método de reproducción (una vez por canal)
+      setTimeout(()=>{ if(seq!==tvSeq||vid.paused||vid.videoWidth>0||FLIPPED[ch.name])return;
+        FLIPPED[ch.name]=1;
+        if(NATIVE_HLS){try{localStorage.setItem('nativehls',usarNativo()?'0':'1');}catch(e){} showBanner('Sin imagen, probando otro método…'); playTV(ch);}
+        else showBanner('Hay sonido pero este navegador no muestra la imagen'); },4000); };
     vid.onwaiting=()=>{if(seq===tvSeq&&started&&vid.readyState<3)armStall();};
     vid.onstalled=vid.onwaiting;
     vid.ontimeupdate=()=>{if(seq===tvSeq&&!vid.paused)clearTimeout(stallTimer);};
     vid.onerror=()=>{if(!started)next();};
     loadHls().then(()=>true,()=>false).then(ok=>{
       if(seq!==tvSeq)return;
-      if(ok&&window.Hls&&Hls.isSupported()){
+      if(!usarNativo()&&ok&&window.Hls&&Hls.isSupported()){
         hls=new Hls({
           lowLatencyMode:false,
           maxBufferLength:30, maxMaxBufferLength:60, backBufferLength:20,
